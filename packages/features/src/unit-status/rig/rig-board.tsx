@@ -308,7 +308,7 @@ export const RigBoard: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  screen: { ...StyleSheet.absoluteFillObject, backgroundColor: BOARD_BACKGROUND, zIndex: 1000, elevation: 1000 },
+  screen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: BOARD_BACKGROUND, zIndex: 1000, elevation: 1000 },
   topBar: { flexDirection: 'row', height: 84, paddingTop: 8, gap: 8 },
   panel: {
     borderRadius: 12,
