@@ -62,6 +62,8 @@ jobs:
     env:
       NODE_OPTIONS: --max_old_space_size=4096
       RELEASE_RUN_NUMBER: ${{ github.run_number }}
+      # Resgrid's Sentry project is theirs: no source map upload (it needs their auth token).
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
     steps:
       - uses: actions/checkout@v4
 
