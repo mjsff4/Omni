@@ -167,7 +167,9 @@ export const HoldToConfirmButton: React.FC<HoldToConfirmButtonProps> = ({
       >
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tint(foregroundColor, 0.28) }, fillStyle]} />
         <View style={styles.content}>
-          <View style={styles.label}>{children}</View>
+          <View style={styles.label} testID={testID ? `${testID}-label` : undefined}>
+            {children}
+          </View>
           {phase === 'done' ? (
             <Animated.View style={checkStyle}>
               <Check size={20} color={foregroundColor} />
@@ -194,6 +196,8 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   button: { borderRadius: 8, overflow: 'hidden', minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 10 },
   content: { flexDirection: 'row', alignItems: 'center' },
-  label: { flex: 1 },
+  // Grow and shrink from the content's own width, not `flex: 1` (a zero basis): in a row that sizes to its content (the
+  // rig board footer's exit) a zero basis left no room and squeezed the label away.
+  label: { flexGrow: 1, flexShrink: 1 },
   glyph: { marginLeft: 8, minWidth: 28, alignItems: 'flex-end' },
 });

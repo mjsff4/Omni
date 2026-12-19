@@ -396,4 +396,18 @@ describe('HoldToConfirmButton', () => {
     });
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
+
+  it('sizes its label from the content, so it still shows in a row that sizes to its content (rig board exit)', async () => {
+    await render(
+      <HoldToConfirmButton onConfirm={jest.fn()} backgroundColor="#334155" foregroundColor="#ffffff" testID="hold">
+        <></>
+      </HoldToConfirmButton>
+    );
+
+    const label = StyleSheet.flatten(screen.getByTestId('hold-label').props.style);
+    expect(label).toEqual(expect.objectContaining({ flexGrow: 1, flexShrink: 1 }));
+    // `flex: 1` (or a zero basis) squeezes the label to nothing when the button is not stretched.
+    expect(label.flex).toBeUndefined();
+    expect(label.flexBasis).toBeUndefined();
+  });
 });
