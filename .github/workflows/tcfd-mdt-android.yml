@@ -1,0 +1,131 @@
+# Mjsff4 fork only (Terra Cotta Fire). Builds the Unit app as "TCFD MDT" for Rescue 31's Getac ZX70 G2 and publishes
+# the APK as a GitHub release (tag tcfd-bN), which C:\ZX70\g2_mdt_install.bat downloads and installs with adb.
+#
+# It has its own Android package, so it installs next to the official Resgrid Unit. No EAS and no store secrets: a plain
+# Expo prebuild and Gradle release build, signed with the Expo template's debug key. No Firebase config, so no push
+# notifications; calls still arrive live over SignalR while the app runs.
+#
+# TCFD changes made here instead of in the shared code, so Resgrid's updates merge cleanly:
+#   - patches/tcfd/netinfo-invalidate.patch: releases netinfo's Android network callback when React Native tears the
+#     module down. Without it every headless reload leaks one, until Android's limit of 100 kills the app (the hourly
+#     crash seen on the G2 with the official 8.34).
+#   - identity (package and name) and the full-screen alert permission, set in the unit variant manifest at build time.
+name: TCFD MDT (Android)
+
+on:
+  push:
+    branches: [tcfd]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tcfd-mdt-android
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+  EXPO_NO_DOTENV: '1'
+  # The identity step edits variant.json in the checkout; prebuild must not stop to ask about uncommitted changes.
+  EXPO_NO_GIT_STATUS: '1'
+  APP_VARIANT: unit
+  APP_ENV: production
+  TCFD_PACKAGE: com.mjsff4.tcfdmdt
+  TCFD_NAME: TCFD MDT
+
+jobs:
+  build:
+    name: build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      NODE_OPTIONS: --max_old_space_size=4096
+      RELEASE_RUN_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space and add swap
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift /usr/local/.ghcup /usr/lib/jvm/temurin-11-jdk-amd64 || true
+          docker system prune -af > /dev/null 2>&1 || true
+          sudo apt-get clean || true
+          sudo swapoff -a || true
+          sudo rm -f /swapfile /mnt/swapfile || true
+          swap=/swapfile; if mountpoint -q /mnt; then swap=/mnt/swapfile; fi
+          if sudo fallocate -l 8G "$swap" && sudo chmod 600 "$swap" && sudo mkswap "$swap" > /dev/null && sudo swapon "$swap"; then echo "8G swap at $swap"; else echo "::warning::Could not enable swap"; fi
+          mkdir -p "$RUNNER_TEMP/tmp"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          df -h /; free -h
+
+      # JDK 17: the runner default breaks AGP's prefab/CMake configure for react-native-worklets (release.yml).
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: ./.github/actions/setup-workspace
+
+      - name: TCFD patches
+        run: |
+          set -euo pipefail
+          patch -p1 --forward -d node_modules/@react-native-community/netinfo < patches/tcfd/netinfo-invalidate.patch
+
+      - name: TCFD identity
+        run: |
+          set -euo pipefail
+          f=apps/omni/variants/unit/variant.json
+          jq --arg pkg "$TCFD_PACKAGE" --arg name "$TCFD_NAME" \
+            '.identity.android.package = $pkg | .identity.name = $name | .native.androidPermissions += ["android.permission.USE_FULL_SCREEN_INTENT"]' \
+            "$f" > "$RUNNER_TEMP/variant.json"
+          mv "$RUNNER_TEMP/variant.json" "$f"
+          git --no-pager diff -- "$f"
+
+      - name: Expo prebuild (Android)
+        working-directory: apps/omni
+        run: pnpm exec expo prebuild --platform android --clean --no-install
+
+      - name: Gradle release build
+        working-directory: apps/omni/android
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.gradle
+          echo "org.gradle.workers.max=2" >> ~/.gradle/gradle.properties
+          # The G2 is arm64; one ABI keeps the native build short.
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace
+
+      - name: Collect APK
+        id: apk
+        run: |
+          set -euo pipefail
+          out="TCFDMDT-b${GITHUB_RUN_NUMBER}.apk"
+          cp apps/omni/android/app/build/outputs/apk/release/app-release.apk "$out"
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$apksigner" verify --print-certs "$out" | grep -E 'certificate (DN|SHA-256 digest):'
+          aapt="$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          "$aapt" dump badging "$out" | head -3
+          ls -lh "$out"
+          echo "file=$out" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tcfd-mdt-apk
+          path: ${{ steps.apk.outputs.file }}
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: tcfd-b${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: TCFD MDT build ${{ github.run_number }}
+          prerelease: true
+          body: Resgrid Unit (Omni) built as TCFD MDT for Rescue 31's ZX70 G2, from commit ${{ github.sha }}.
+          files: ${{ steps.apk.outputs.file }}

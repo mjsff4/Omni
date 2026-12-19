@@ -1,0 +1,40 @@
+diff --git a/android/src/newarch/com/reactnativecommunity/netinfo/NetInfoModule.java b/android/src/newarch/com/reactnativecommunity/netinfo/NetInfoModule.java
+index 61e44c4..157d7a7 100644
+--- a/android/src/newarch/com/reactnativecommunity/netinfo/NetInfoModule.java
++++ b/android/src/newarch/com/reactnativecommunity/netinfo/NetInfoModule.java
+@@ -44,6 +44,15 @@ public class NetInfoModule extends NativeRNCNetInfoSpec {
+         implementation.onCatalystInstanceDestroy();
+     }
+ 
++    // React Native 0.74+ only calls invalidate(), so without this the network callback registered in
++    // initialize() is never released. Every headless reload then leaks one, until Android's limit of
++    // 100 per app kills the process (ConnectivityManager$TooManyRequestsException).
++    @Override
++    public void invalidate() {
++        implementation.invalidate();
++        super.invalidate();
++    }
++
+     @Override
+     public void initialize() {
+         implementation.initialize();
+diff --git a/android/src/oldarch/com/reactnativecommunity/netinfo/NetInfoModule.java b/android/src/oldarch/com/reactnativecommunity/netinfo/NetInfoModule.java
+index 4738d63..76fa619 100644
+--- a/android/src/oldarch/com/reactnativecommunity/netinfo/NetInfoModule.java
++++ b/android/src/oldarch/com/reactnativecommunity/netinfo/NetInfoModule.java
+@@ -36,6 +36,15 @@ public class NetInfoModule extends ReactContextBaseJavaModule {
+         implementation.onCatalystInstanceDestroy();
+     }
+ 
++    // React Native 0.74+ only calls invalidate(), so without this the network callback registered in
++    // initialize() is never released. Every headless reload then leaks one, until Android's limit of
++    // 100 per app kills the process (ConnectivityManager$TooManyRequestsException).
++    @Override
++    public void invalidate() {
++        implementation.invalidate();
++        super.invalidate();
++    }
++
+ 
+     @Override
+     public void initialize() {
