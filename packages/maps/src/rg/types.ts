@@ -63,6 +63,11 @@ export interface MapViewProps {
   onDidFailLoadingMap?: () => void;
   /** Rendered instead of the map when there is no usable style (the provider found none). */
   unavailableFallback?: ReactNode;
+  /**
+   * Android only: draw into a TextureView instead of a SurfaceView (MapLibre `androidView`). Needed where the map sits over
+   * another live map (an overlay over a mounted screen): two SurfaceViews in one window can hide each other.
+   */
+  androidTexture?: boolean;
 }
 
 export interface RenderedFeatureQuery {

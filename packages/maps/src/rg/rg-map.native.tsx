@@ -87,6 +87,7 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
     onDidFinishLoadingMap,
     onDidFailLoadingMap,
     unavailableFallback,
+    androidTexture = false,
   } = props;
   const view = useViewStyle(props);
   const { reportMapError } = useMapProviderContext();
@@ -151,6 +152,7 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
       <MLMap
         ref={mapRef}
         mapStyle={view.mapStyle}
+        androidView={androidTexture ? 'texture' : 'surface'}
         style={StyleSheet.flatten([styles.map, style])}
         testID={testID}
         attribution={true}

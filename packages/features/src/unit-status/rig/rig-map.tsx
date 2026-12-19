@@ -249,6 +249,8 @@ export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongit
         pitchEnabled={false}
         compassEnabled={false}
         attributionPosition="top-left"
+        // The app's own map stays mounted under the board; a second SurfaceView over it can be hidden behind it.
+        androidTexture
         onDidFinishLoadingMap={handleMapReady}
         onCameraChanged={handleCameraChanged}
         testID="tcfd-rig-map"
