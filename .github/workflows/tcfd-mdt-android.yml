@@ -23,9 +23,10 @@ on:
 permissions:
   contents: write
 
+# One run per commit: a newer push never cancels a build that is still going.
 concurrency:
-  group: tcfd-mdt-android
-  cancel-in-progress: true
+  group: tcfd-mdt-android-${{ github.sha }}
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -42,6 +43,18 @@ env:
   TCFD_NAME: TCFD MDT
 
 jobs:
+  # Runs beside the build and does not hold it up: a type error shows here while the APK still builds.
+  type-check:
+    name: type-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NODE_OPTIONS: --max_old_space_size=6144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm type-check
+
   build:
     name: build APK
     runs-on: ubuntu-latest

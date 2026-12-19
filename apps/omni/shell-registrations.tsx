@@ -40,6 +40,7 @@ import { registerRunCardCallDetailTab, registerRunCardHookPoints } from '@resgri
 import { registerLabelTargetRoutes } from '@resgrid/features/scanner';
 import { configureSettings } from '@resgrid/features/settings';
 import { CallRouteLauncher, registerUnitStatusCallDetailAction, StatusTimerBanner, StatusTimerNotifications, unitStatusRoutes, UnitStatusSidebar } from '@resgrid/features/unit-status';
+import { RigBoardBanner, RigBoardHost } from '@resgrid/features/unit-status/rig';
 import { AudioStreamSheet, VoiceChannelSheet, VoiceMenuButtons } from '@resgrid/features/voice';
 import { StaticMap } from '@resgrid/maps';
 import { playAudioClip } from '@resgrid/voice';
@@ -192,6 +193,12 @@ registerLabelTargetRoutes({
 // — starts the unit's run and opens navigation through its stops, and the unit's running route is picked up again at start
 // (inert where the device does not report status for a unit or the app has no routes module).
 registerShellOverlay('unit-call-route', CallRouteLauncher);
+
+// TCFD (Mjsff4 fork): the full-screen rig board over the app while rig mode is on, and the strip that brings it back
+// (both inert outside unit devices).
+registerShellOverlay('tcfd-rig-board', RigBoardHost);
+
+registerShellBanner('tcfd-rig-board', RigBoardBanner);
 
 // Unit's status console in the sidebar (only read where shell.sidebarContent is 'unit-status').
 registerSidebarContent('unit-status', UnitSidebar);

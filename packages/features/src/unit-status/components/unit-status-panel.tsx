@@ -10,6 +10,7 @@ import { StyleSheet } from 'react-native';
 import { useActiveUnit } from '../hooks/use-active-unit';
 import { consoleMetrics } from '../lib/console-layout';
 import type { QuickActionId } from '../lib/quick-actions';
+import { RigModeButton } from '../rig/rig-board-host';
 import { ActiveCallCard } from './active-call-card';
 import { CheckInSummary } from './check-in-summary';
 import { CurrentStatusCard } from './current-status-card';
@@ -98,6 +99,8 @@ export const UnitStatusPanel: React.FC<UnitStatusPanelProps> = ({ onNavigate, on
       {activeCall}
       <CheckInSummary activeCallId={context.activeCallId} />
       <QuickActions hasActiveUnit={!!unitId} onNavigate={onNavigate} exclude={sidebarExclusions} arrangement="sidebar" buttonMinHeight={metrics.buttonMinHeight} iconSize={metrics.iconSize} />
+      {/* TCFD: the rig board */}
+      <RigModeButton minHeight={Math.max(52, metrics.buttonMinHeight)} />
     </VStack>
   );
 
@@ -111,6 +114,8 @@ export const UnitStatusPanel: React.FC<UnitStatusPanelProps> = ({ onNavigate, on
       <CheckInSummary activeCallId={context.activeCallId} />
       <SharedSessionCard buttonMinHeight={metrics.buttonMinHeight} iconSize={metrics.iconSize} />
       <QuickActions hasActiveUnit={!!unitId} onNavigate={onNavigate} exclude={excludeQuickActions} columns={wide ? 2 : 1} buttonMinHeight={metrics.buttonMinHeight} iconSize={metrics.iconSize} />
+      {/* TCFD: the rig board */}
+      <RigModeButton minHeight={Math.max(52, metrics.buttonMinHeight)} />
     </VStack>
   );
 

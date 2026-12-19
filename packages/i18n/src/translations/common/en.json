@@ -6550,5 +6550,38 @@
       "offline": "No connection. Try again when you are back online.",
       "retry": "Something went wrong. Please try again."
     }
+  },
+  "tcfd_rig": {
+    "arrive": "Arrive {{time}}",
+    "back_to_board": "Back to rig board",
+    "current": "CURRENT",
+    "enter": "Rig mode",
+    "exit": "Exit rig mode",
+    "exit_hint": "Hold to turn rig mode off",
+    "exited": "Rig mode off",
+    "getting_route": "Getting route…",
+    "gps_none": "No GPS",
+    "gps_ok": "GPS ±{{meters}} m",
+    "gps_stale": "GPS old",
+    "hide_map": "TILES ONLY",
+    "legend_call": "Call",
+    "legend_rig": "Rig",
+    "navigate": "NAVIGATE",
+    "new_call": "NEW CALL",
+    "no_call": "No active call",
+    "no_call_location": "Call has no map location",
+    "no_road_route": "No road route available",
+    "no_unit": "No unit selected",
+    "open_app": "Full app",
+    "pick_unit": "Pick your unit in the full app first",
+    "recenter": "RECENTER",
+    "route_by": "Route: {{source}}",
+    "route_offline": "No route right now (no signal?)",
+    "show_map": "MAP",
+    "since": "since {{time}} · {{elapsed}}",
+    "straight_line": "{{distance}} straight line",
+    "unknown_status": "Unknown",
+    "use_navigate": "NAVIGATE can still look up the address",
+    "waiting_gps": "Waiting for GPS"
   }
 }
