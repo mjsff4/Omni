@@ -192,20 +192,28 @@ export const columnsFor = (count: number): number => {
   return 5;
 };
 
+/** Columns with the tablet upright: two keep the names readable; three only for a long list. */
+export const columnsUpright = (count: number): number => {
+  if (count <= 2) return 1;
+
+  return count <= 10 ? 2 : 3;
+};
+
 /**
- * Font size that fits a status name on at most two lines of a tile. Computed here instead of adjustsFontSizeToFit,
- * which on Android can shrink a re-rendered tile's text to nothing.
+ * Font size that fits a status name on one line or two of a tile, whichever comes out larger. Computed here instead of
+ * adjustsFontSizeToFit, which on Android can shrink a re-rendered tile's text to nothing.
  */
-export const tileFontSizeFor = (text: string, tileWidth: number, tileHeight: number): number => {
+export const tileFontSizeFor = (text: string, tileWidth: number, tileHeight: number, isCurrent: boolean): number => {
   const words = text.toUpperCase().split(/\s+/).filter(Boolean);
   const longestWord = words.reduce((max, word) => Math.max(max, word.length), 1);
-  const charsPerLine = Math.max(longestWord, Math.ceil(text.length / 2), 4);
   // Bold capitals run about 0.74 em wide; the 6 px border on each side and a little padding come off first.
-  const byWidth = Math.max(0, tileWidth - 28) / (charsPerLine * 0.74);
-  // The name is centred, so leave the CURRENT line's height (about 25 dp) clear above and below it, plus the borders.
-  const byHeight = text.length > charsPerLine ? (tileHeight - 62) / 2.3 : tileHeight * 0.3;
+  const sizeForChars = (chars: number): number => Math.max(0, tileWidth - 28) / (Math.max(chars, 4) * 0.74);
+  const oneLine = Math.min(sizeForChars(text.length), tileHeight * 0.3);
+  // The name is centred: on the current tile the CURRENT line's height (about 21 dp) stays clear above and below it.
+  const reserved = isCurrent ? 54 : 20;
+  const twoLines = words.length > 1 ? Math.min(sizeForChars(Math.max(longestWord, Math.ceil(text.length / 2))), (tileHeight - reserved) / 2.3) : 0;
 
-  return Math.max(16, Math.min(40, byWidth, byHeight));
+  return Math.max(16, Math.min(40, Math.max(oneLine, twoLines)));
 };
 
 export type GpsHealth = 'good' | 'stale' | 'none';

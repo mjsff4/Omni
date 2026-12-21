@@ -19,11 +19,11 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { LayoutGrid, ListChecks, LogOut, Map as MapIcon, Navigation, Siren } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useActiveUnit } from '../hooks/use-active-unit';
-import { columnsBesideMap, columnsFor, formatClock, formatElapsed, type GpsHealth, MAX_TILES_BESIDE_MAP, tileFontSizeFor } from './rig-geo';
+import { columnsBesideMap, columnsFor, columnsUpright, formatClock, formatElapsed, type GpsHealth, MAX_TILES_BESIDE_MAP, tileFontSizeFor } from './rig-geo';
 import { RigMap } from './rig-map';
 import { minimizeRigBoard, NEW_CALL_FLAG_MS, useRigModeStore } from './rig-mode-store';
 
@@ -121,7 +121,10 @@ export const RigBoard: React.FC = () => {
 
   const tiles = offered.offered;
   const showMap = !mapHidden && !!unitId && tiles.length > 0 && tiles.length <= MAX_TILES_BESIDE_MAP;
-  const columns = showMap ? columnsBesideMap(tiles.length) : columnsFor(tiles.length);
+  // Upright, the top bar takes two rows and the map goes above the tiles.
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const upright = windowHeight > windowWidth;
+  const columns = upright ? columnsUpright(tiles.length) : showMap ? columnsBesideMap(tiles.length) : columnsFor(tiles.length);
   const rows: StatusOption[][] = [];
 
   for (let i = 0; i < tiles.length; i += columns) rows.push(tiles.slice(i, i + columns));
@@ -135,8 +138,8 @@ export const RigBoard: React.FC = () => {
   return (
     <View style={StyleSheet.flatten([styles.screen, { paddingTop: insets.top, paddingLeft: insets.left + 8, paddingRight: insets.right + 8 }])} testID="tcfd-rig-board">
       {/* Top bar: unit, current status, active call, GPS, clock */}
-      <View style={styles.topBar}>
-        <View style={StyleSheet.flatten([styles.panel, styles.unitPanel])}>
+      <View style={upright ? styles.topBarUpright : styles.topBar}>
+        <View style={StyleSheet.flatten([styles.panel, styles.unitPanel, upright ? styles.panelUpright : null])}>
           <Text style={styles.unitName} numberOfLines={1}>
             {unitName || t('tcfd_rig.no_unit')}
           </Text>
@@ -145,7 +148,7 @@ export const RigBoard: React.FC = () => {
           </Text>
         </View>
 
-        <View style={StyleSheet.flatten([styles.panel, styles.statusPanel, { backgroundColor: currentColors.backgroundColor }])}>
+        <View style={StyleSheet.flatten([styles.panel, styles.statusPanel, upright ? styles.panelUpright : null, { backgroundColor: currentColors.backgroundColor }])}>
           <Text style={StyleSheet.flatten([styles.currentStatusText, { color: currentColors.textColor }])} numberOfLines={1}>
             {(currentText ?? t('tcfd_rig.unknown_status')).toUpperCase()}
           </Text>
@@ -155,7 +158,7 @@ export const RigBoard: React.FC = () => {
         </View>
 
         <Pressable
-          style={StyleSheet.flatten([styles.panel, styles.callPanel, isNewCall ? styles.callPanelNew : null])}
+          style={StyleSheet.flatten([styles.panel, styles.callPanel, upright ? styles.panelUpright : null, isNewCall ? styles.callPanelNew : null])}
           onPress={handleOpenCall}
           disabled={!call}
           accessibilityRole="button"
@@ -175,7 +178,7 @@ export const RigBoard: React.FC = () => {
           </Text>
         </Pressable>
 
-        <View style={StyleSheet.flatten([styles.panel, styles.gpsPanel])}>
+        <View style={StyleSheet.flatten([styles.panel, styles.gpsPanel, upright ? styles.panelUpright : null])}>
           <View style={StyleSheet.flatten([styles.gpsDot, { backgroundColor: gpsColor }])} />
           <Text style={styles.gpsText} numberOfLines={1}>
             {gpsLabel}
@@ -184,16 +187,16 @@ export const RigBoard: React.FC = () => {
         </View>
       </View>
 
-      <View style={styles.middle}>
+      <View style={StyleSheet.flatten([styles.middle, upright ? styles.middleUpright : null])}>
         {/* Map: rig, call and route (beside the tiles unless TILES ONLY is on) */}
         {showMap ? (
-          <View style={StyleSheet.flatten([styles.mapPanel, columns >= 3 ? styles.mapPanelNarrow : null])}>
-            <RigMap callId={call?.CallId ?? null} callLatitude={point?.latitude ?? null} callLongitude={point?.longitude ?? null} unitId={unitId} />
+          <View style={StyleSheet.flatten([styles.mapPanel, upright || columns >= 3 ? styles.mapPanelNarrow : null])}>
+            <RigMap callId={call?.CallId ?? null} callLatitude={point?.latitude ?? null} callLongitude={point?.longitude ?? null} unitId={unitId} compact={upright} />
           </View>
         ) : null}
 
         {/* Status tiles */}
-        <View style={StyleSheet.flatten([styles.grid, showMap && columns >= 3 ? styles.gridWide : null])} onLayout={handleGridLayout}>
+        <View style={StyleSheet.flatten([styles.grid, showMap && (upright || columns >= 3) ? styles.gridWide : null])} onLayout={handleGridLayout}>
           {!unitId || tiles.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={styles.emptyTitle}>{unitId ? t('status.no_statuses_available') : t('tcfd_rig.pick_unit')}</Text>
@@ -212,7 +215,7 @@ export const RigBoard: React.FC = () => {
                   const isCurrent = id === status.statusId;
                   const { backgroundColor, textColor } = readableColors(option.BColor, '#ffffff');
                   const label = option.Text || '';
-                  const fontSize = tileFontSizeFor(label, tileWidth, tileHeight);
+                  const fontSize = tileFontSizeFor(label, tileWidth, tileHeight, isCurrent);
 
                   // A tile never changes shape when it becomes or stops being the current status: the border is always
                   // there (white only on the current one), the CURRENT line is always laid out (tile-coloured on the
@@ -254,7 +257,7 @@ export const RigBoard: React.FC = () => {
       </View>
 
       {/* Footer: navigate to the active call, all statuses, map, exit (the only way off the board) */}
-      <View style={StyleSheet.flatten([styles.footer, { paddingBottom: Math.max(8, insets.bottom) }])}>
+      <View style={StyleSheet.flatten([styles.footer, upright ? styles.footerUpright : null, { paddingBottom: Math.max(8, insets.bottom) }])}>
         {target ? (
           <Pressable style={StyleSheet.flatten([styles.footerButton, styles.navigateButton])} onPress={() => void handleNavigate()} accessibilityRole="button" testID="tcfd-rig-navigate">
             <View>
@@ -310,6 +313,8 @@ export const RigBoard: React.FC = () => {
 const styles = StyleSheet.create({
   screen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: BOARD_BACKGROUND, zIndex: 1000, elevation: 1000 },
   topBar: { flexDirection: 'row', height: 84, paddingTop: 8, gap: 8 },
+  topBarUpright: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: 8, gap: 8 },
+  panelUpright: { flexGrow: 1, flexShrink: 1, flexBasis: '45%', height: 76 },
   panel: {
     borderRadius: 12,
     backgroundColor: PANEL_BACKGROUND,
@@ -334,6 +339,7 @@ const styles = StyleSheet.create({
   gpsText: { color: '#ffffff', fontSize: 15, fontWeight: '700', flexShrink: 1 },
   clockText: { color: '#ffffff', fontSize: 22, fontWeight: '800', marginLeft: 'auto' },
   middle: { flex: 1, flexDirection: 'row', gap: 10 },
+  middleUpright: { flexDirection: 'column', gap: 0 },
   mapPanel: { flex: 1.7, marginVertical: 8, borderWidth: 1, borderColor: PANEL_BORDER, overflow: 'hidden' },
   mapPanelNarrow: { flex: 1 },
   grid: { flex: 1, paddingVertical: 8, gap: 10 },
@@ -346,6 +352,7 @@ const styles = StyleSheet.create({
   tileText: { fontWeight: 'bold', textAlign: 'center', paddingHorizontal: 4 },
   currentTag: { position: 'absolute', left: 0, right: 0, bottom: 4, textAlign: 'center', fontSize: 14, fontWeight: '800', letterSpacing: 2, opacity: 0.9 },
   footer: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingTop: 2, gap: 10 },
+  footerUpright: { flexWrap: 'wrap' },
   footerSpacer: { flex: 1 },
   footerButton: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 54, paddingHorizontal: 22, borderRadius: 12, backgroundColor: '#1e3a8a' },
   footerButtonText: { color: '#ffffff', fontSize: 18, fontWeight: '700' },

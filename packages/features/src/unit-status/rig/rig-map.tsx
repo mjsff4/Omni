@@ -24,6 +24,8 @@ export interface RigMapProps {
   callLatitude: number | null;
   callLongitude: number | null;
   unitId: string | null;
+  /** A short map (tablet upright): less padding, so the framing still has room. */
+  compact?: boolean;
 }
 
 interface RouteState extends RouteOrigin {
@@ -42,6 +44,7 @@ const RIG_COLOR = '#2563eb';
 const CALL_COLOR = '#dc2626';
 // top, right, bottom, left: room at the bottom for the distance card
 const FIT_PADDING: [number, number, number, number] = [60, 50, 120, 50];
+const FIT_PADDING_COMPACT: [number, number, number, number] = [30, 40, 80, 40];
 const SINGLE_POINT_ZOOM = 14;
 const REFIT_MS = 15 * 1000;
 const REFIT_METERS = 80;
@@ -55,7 +58,7 @@ const lineFeature = (coordinates: LngLat[] | null): GeoJSON.Feature<GeoJSON.Line
 
 const pointFeature = (coordinates: LngLat | null): GeoJSON.Feature<GeoJSON.Point> | null => (coordinates ? { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates } } : null);
 
-export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongitude, unitId }) => {
+export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongitude, unitId, compact = false }) => {
   const { t } = useTranslation();
   const cameraRef = useRef<CameraRef>(null);
   const location = useCurrentLocation();
@@ -173,7 +176,7 @@ export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongit
       const bounds = boundsOf(fitPoints);
 
       if (bounds) {
-        camera.fitBounds(bounds.ne, bounds.sw, FIT_PADDING, 800);
+        camera.fitBounds(bounds.ne, bounds.sw, compact ? FIT_PADDING_COMPACT : FIT_PADDING, 800);
       } else {
         const single = rigPoint ?? callPoint;
 
@@ -183,7 +186,7 @@ export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongit
 
       lastFit.current = { at: Date.now(), key, lat: latitude ?? 0, lng: longitude ?? 0 };
     },
-    [fitPoints, rigPoint, callPoint, latitude, longitude]
+    [fitPoints, rigPoint, callPoint, latitude, longitude, compact]
   );
 
   // Re-frame for a new call or route at once, and as the rig moves (at most every 15 s or 80 m).
