@@ -210,7 +210,7 @@ export const tileFontSizeFor = (text: string, tileWidth: number, tileHeight: num
   const sizeForChars = (chars: number): number => Math.max(0, tileWidth - 28) / (Math.max(chars, 4) * 0.74);
   const oneLine = Math.min(sizeForChars(text.length), tileHeight * 0.3);
   // The name is centred: on the current tile the CURRENT line's height (about 21 dp) stays clear above and below it.
-  const reserved = isCurrent ? 54 : 20;
+  const reserved = isCurrent ? 54 : 28;
   const twoLines = words.length > 1 ? Math.min(sizeForChars(Math.max(longestWord, Math.ceil(text.length / 2))), (tileHeight - reserved) / 2.3) : 0;
 
   return Math.max(16, Math.min(40, Math.max(oneLine, twoLines)));

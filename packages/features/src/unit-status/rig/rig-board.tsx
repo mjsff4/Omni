@@ -218,7 +218,7 @@ export const RigBoard: React.FC = () => {
                   const fontSize = tileFontSizeFor(label, tileWidth, tileHeight, isCurrent);
 
                   // A tile never changes shape when it becomes or stops being the current status: the border is always
-                  // there (white only on the current one), the CURRENT line is always laid out (tile-coloured on the
+                  // there (white only on the current one), the CURRENT line is always laid out (transparent on the
                   // others) and the key changes with the current flag and text size, so the tile is rebuilt fresh
                   // instead of updated in place (updating it in place blanked its text on the ZX70).
                   return (
@@ -240,7 +240,7 @@ export const RigBoard: React.FC = () => {
                           {label.toUpperCase()}
                         </Text>
                       </View>
-                      <Text style={StyleSheet.flatten([styles.currentTag, { color: isCurrent ? textColor : backgroundColor }])} allowFontScaling={false} importantForAccessibility="no">
+                      <Text style={StyleSheet.flatten([styles.currentTag, { color: isCurrent ? textColor : 'transparent' }])} allowFontScaling={false} importantForAccessibility="no">
                         {t('tcfd_rig.current')}
                       </Text>
                     </Pressable>
