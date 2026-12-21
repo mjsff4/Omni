@@ -11,7 +11,7 @@ index d4e15d8..49df488 100644
    MapStyleUrl: config?.MapStyleUrl,
    MapAccessToken: config?.MapAccessToken,
 diff --git a/packages/maps/src/provider/style-resolution.ts b/packages/maps/src/provider/style-resolution.ts
-index 5a2257b..c1243a5 100644
+index 5a2257b..3e1bade 100644
 --- a/packages/maps/src/provider/style-resolution.ts
 +++ b/packages/maps/src/provider/style-resolution.ts
 @@ -55,6 +55,9 @@ export interface MapConfigInput {
@@ -19,7 +19,7 @@ index 5a2257b..c1243a5 100644
  export const FALLBACK_MAPBOX_NIGHT_STYLE = 'mapbox://styles/mapbox/dark-v11';
  export const DEFAULT_MAPBOX_ATTRIBUTION = '© Mapbox © OpenStreetMap';
 +const TCFD_DAY_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
-+const TCFD_NIGHT_STYLE = 'https://tiles.openfreemap.org/styles/dark';
++const TCFD_NIGHT_STYLE = 'https://tiles.openfreemap.org/styles/fiord';
 +const TCFD_ATTRIBUTION = '© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors';
  export const DEFAULT_RASTER_ATTRIBUTION = '© OpenStreetMap contributors';
  
@@ -38,3 +38,73 @@ index 5a2257b..c1243a5 100644
    const attribution = cleanString(config?.MapAttribution);
  
    // 1. MapLibre styles from the server (D6 / D12).
+diff --git a/packages/maps/src/rg/render-context.ts b/packages/maps/src/rg/render-context.ts
+index 9bf2dae..755a537 100644
+--- a/packages/maps/src/rg/render-context.ts
++++ b/packages/maps/src/rg/render-context.ts
+@@ -12,6 +12,8 @@ export interface MapRenderContextValue {
+    * everything the app draws). Null on web, which finds the labels in the live style.
+    */
+   belowLabelsLayerId?: string | null;
++  /** TCFD fork: the font for app labels when the map server lacks MapLibre's default one (a missing font hides the whole pin). */
++  labelFont?: readonly string[] | null;
+ }
+ 
+ export const MapRenderContext = createContext<MapRenderContextValue>({ styleRevision: 0 });
+@@ -22,6 +24,16 @@ export const useStyleRevision = (): number => useContext(MapRenderContext).style
+ /** See `MapRenderContextValue.belowLabelsLayerId`. */
+ export const useBelowLabelsLayerId = (): string | null => useContext(MapRenderContext).belowLabelsLayerId ?? null;
+ 
++const OPENFREEMAP_FONT: readonly string[] = ['Noto Sans Regular'];
++
++/** TCFD fork: OpenFreeMap serves Noto Sans, not MapLibre's default Open Sans. */
++export const labelFontForStyle = (style: unknown): readonly string[] | null => {
++  const source = typeof style === 'string' ? style : (style as { glyphs?: unknown } | null | undefined)?.glyphs;
++  return typeof source === 'string' && source.startsWith('https://tiles.openfreemap.org/') ? OPENFREEMAP_FONT : null;
++};
++
++export const useLabelFont = (): readonly string[] | null => useContext(MapRenderContext).labelFont ?? null;
++
+ /** The id of a style document's first symbol layer (labels), or null for a URL or a style without labels. */
+ export const firstSymbolLayerId = (style: unknown): string | null => {
+   if (!style || typeof style !== 'object') return null;
+diff --git a/packages/maps/src/rg/rg-map.native.tsx b/packages/maps/src/rg/rg-map.native.tsx
+index 2cad2d1..058724d 100644
+--- a/packages/maps/src/rg/rg-map.native.tsx
++++ b/packages/maps/src/rg/rg-map.native.tsx
+@@ -23,7 +23,7 @@ import { isValidLngLat } from '../types';
+ import { isJumpMode, paddingFromArgument, toCameraTarget, toEdgePadding, toInitialView, toNamedAnchor, toTrackUserLocation, validBounds } from './camera-utils';
+ import { MapPlaceholder } from './map-placeholder';
+ import { OfflineMapBadge } from './offline-map-badge';
+-import { firstSymbolLayerId, MapRenderContext, useBelowLabelsLayerId, useStyleRevision } from './render-context';
++import { firstSymbolLayerId, labelFontForStyle, MapRenderContext, useBelowLabelsLayerId, useLabelFont, useStyleRevision } from './render-context';
+ import { styleSignature, toPaintAndLayout } from './style-props';
+ import type {
+   AttributionPosition,
+@@ -137,7 +137,7 @@ export const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView(pro
+   }, [view.styleKey]);
+ 
+   const firstLabelLayerId = useMemo(() => firstSymbolLayerId(view.mapStyle), [view.mapStyle]);
+-  const renderContext = useMemo(() => ({ styleRevision: internalRevision + styleRevision, belowLabelsLayerId: firstLabelLayerId ?? OVERLAY_ANCHOR_LAYER_ID }), [internalRevision, styleRevision, firstLabelLayerId]);
++  const renderContext = useMemo(() => ({ styleRevision: internalRevision + styleRevision, belowLabelsLayerId: firstLabelLayerId ?? OVERLAY_ANCHOR_LAYER_ID, labelFont: labelFontForStyle(view.mapStyle) }), [internalRevision, styleRevision, firstLabelLayerId, view.mapStyle]);
+   const canPan = interactive ? scrollEnabled : false;
+   const canZoom = interactive ? zoomEnabled : false;
+   const canRotate = interactive ? rotateEnabled : false;
+@@ -345,6 +345,8 @@ const useNativeLayerProps = (type: LayerType, props: (LineLayerProps | FillLayer
+   // The signature captures the style object's content (inline style objects change identity every render).
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+   const { paint, layout } = useMemo(() => toPaintAndLayout(type, props.style), [type, signature]);
++  const labelFont = useLabelFont();
++  const labelledLayout = labelFont && 'text-field' in layout && !('text-font' in layout) ? { ...layout, 'text-font': labelFont } : layout;
+   const labelsBelow = props.belowLabels ? (labelLayerId ?? undefined) : undefined;
+   const spec = {
+     id: props.id,
+@@ -355,7 +357,7 @@ const useNativeLayerProps = (type: LayerType, props: (LineLayerProps | FillLayer
+     minzoom: props.minZoomLevel,
+     maxzoom: props.maxZoomLevel,
+     paint,
+-    layout,
++    layout: labelledLayout,
+     beforeId: props.belowLayerID ?? labelsBelow,
+     afterId: props.aboveLayerID,
+     layerIndex: props.layerIndex,

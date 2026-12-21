@@ -202,8 +202,8 @@ export const tileFontSizeFor = (text: string, tileWidth: number, tileHeight: num
   const charsPerLine = Math.max(longestWord, Math.ceil(text.length / 2), 4);
   // Bold capitals run about 0.74 em wide; the 6 px border on each side and a little padding come off first.
   const byWidth = Math.max(0, tileWidth - 28) / (charsPerLine * 0.74);
-  // Two lines share the tile with the CURRENT line under them (about 35 dp with the borders).
-  const byHeight = text.length > charsPerLine ? (tileHeight - 35) / 2.3 : tileHeight * 0.3;
+  // The name is centred, so leave the CURRENT line's height (about 25 dp) clear above and below it, plus the borders.
+  const byHeight = text.length > charsPerLine ? (tileHeight - 62) / 2.3 : tileHeight * 0.3;
 
   return Math.max(16, Math.min(40, byWidth, byHeight));
 };

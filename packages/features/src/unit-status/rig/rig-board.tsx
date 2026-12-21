@@ -236,10 +236,10 @@ export const RigBoard: React.FC = () => {
                         >
                           {label.toUpperCase()}
                         </Text>
-                        <Text style={StyleSheet.flatten([styles.currentTag, { color: isCurrent ? textColor : backgroundColor }])} allowFontScaling={false} importantForAccessibility="no">
-                          {t('tcfd_rig.current')}
-                        </Text>
                       </View>
+                      <Text style={StyleSheet.flatten([styles.currentTag, { color: isCurrent ? textColor : backgroundColor }])} allowFontScaling={false} importantForAccessibility="no">
+                        {t('tcfd_rig.current')}
+                      </Text>
                     </Pressable>
                   );
                 })}
@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   tileSpacer: { backgroundColor: 'transparent', borderWidth: 0 },
   tileContent: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   tileText: { fontWeight: 'bold', textAlign: 'center', paddingHorizontal: 4 },
-  currentTag: { marginTop: 6, fontSize: 14, fontWeight: '800', letterSpacing: 2, opacity: 0.9 },
+  currentTag: { position: 'absolute', left: 0, right: 0, bottom: 4, textAlign: 'center', fontSize: 14, fontWeight: '800', letterSpacing: 2, opacity: 0.9 },
   footer: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingTop: 2, gap: 10 },
   footerSpacer: { flex: 1 },
   footerButton: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 54, paddingHorizontal: 22, borderRadius: 12, backgroundColor: '#1e3a8a' },
