@@ -46,6 +46,8 @@ const SINGLE_POINT_ZOOM = 14;
 const REFIT_MS = 15 * 1000;
 const REFIT_METERS = 80;
 const TICK_MS = 15 * 1000;
+// "Finished loading" may never come while tiles fail (no signal, refused by the map server): frame the rig anyway.
+const MAP_READY_FALLBACK_MS = 4 * 1000;
 // Before the first GPS fix or call: Illinois, roughly
 const FALLBACK_CENTER: LngLat = [-89.2, 40.0];
 
@@ -197,6 +199,12 @@ export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongit
 
   const handleMapReady = useCallback(() => setIsMapReady(true), []);
 
+  useEffect(() => {
+    const timer = setTimeout(handleMapReady, MAP_READY_FALLBACK_MS);
+
+    return () => clearTimeout(timer);
+  }, [handleMapReady]);
+
   const handleCameraChanged = useCallback((event: MapCameraChangedEvent) => {
     if (event.isUserInteraction) setAutoFit(false);
   }, []);
@@ -328,7 +336,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 10,
     bottom: 10,
-    right: 110,
+    right: 136,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,

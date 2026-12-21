@@ -187,13 +187,13 @@ export const RigBoard: React.FC = () => {
       <View style={styles.middle}>
         {/* Map: rig, call and route (beside the tiles unless TILES ONLY is on) */}
         {showMap ? (
-          <View style={styles.mapPanel}>
+          <View style={StyleSheet.flatten([styles.mapPanel, columns >= 3 ? styles.mapPanelNarrow : null])}>
             <RigMap callId={call?.CallId ?? null} callLatitude={point?.latitude ?? null} callLongitude={point?.longitude ?? null} unitId={unitId} />
           </View>
         ) : null}
 
         {/* Status tiles */}
-        <View style={styles.grid} onLayout={handleGridLayout}>
+        <View style={StyleSheet.flatten([styles.grid, showMap && columns >= 3 ? styles.gridWide : null])} onLayout={handleGridLayout}>
           {!unitId || tiles.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={styles.emptyTitle}>{unitId ? t('status.no_statuses_available') : t('tcfd_rig.pick_unit')}</Text>
@@ -320,10 +320,10 @@ const styles = StyleSheet.create({
   },
   unitPanel: { flex: 2 },
   statusPanel: { flex: 2.4, borderWidth: 0 },
-  callPanel: { flex: 3 },
+  callPanel: { flex: 2.4 },
   callPanelNew: { backgroundColor: '#b91c1c', borderColor: '#fecaca' },
   newCallTag: { color: '#ffffff', fontSize: 15, fontWeight: 'bold', letterSpacing: 1, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, backgroundColor: '#7f1d1d' },
-  gpsPanel: { flex: 1.6, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  gpsPanel: { flex: 2.4, flexDirection: 'row', alignItems: 'center', gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   unitName: { color: '#ffffff', fontSize: 24, fontWeight: '800' },
   mutedText: { color: MUTED_TEXT, fontSize: 15 },
@@ -335,9 +335,12 @@ const styles = StyleSheet.create({
   clockText: { color: '#ffffff', fontSize: 22, fontWeight: '800', marginLeft: 'auto' },
   middle: { flex: 1, flexDirection: 'row', gap: 10 },
   mapPanel: { flex: 1.7, marginVertical: 8, borderWidth: 1, borderColor: PANEL_BORDER, overflow: 'hidden' },
+  mapPanelNarrow: { flex: 1 },
   grid: { flex: 1, paddingVertical: 8, gap: 10 },
+  // Three columns beside the map: the tiles get the larger share so each stays wide enough for a gloved finger.
+  gridWide: { flex: 1.6 },
   gridRow: { flex: 1, flexDirection: 'row', gap: 10 },
-  tile: { flex: 1, borderRadius: 16, borderWidth: 6, justifyContent: 'center', alignItems: 'center', minHeight: 90 },
+  tile: { flex: 1, borderRadius: 16, borderWidth: 6, justifyContent: 'center', alignItems: 'center', minHeight: 48 },
   tileSpacer: { backgroundColor: 'transparent', borderWidth: 0 },
   tileContent: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
   tileText: { fontWeight: 'bold', textAlign: 'center', paddingHorizontal: 4 },

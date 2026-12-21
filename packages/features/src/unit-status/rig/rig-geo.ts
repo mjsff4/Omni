@@ -169,7 +169,12 @@ export const shouldRequestRoute = (args: {
 };
 
 /** Columns for the narrower tile column beside the map (sized for the ZX70's 7-inch screen). */
-export const columnsBesideMap = (count: number): number => (count <= 4 ? 1 : 2);
+export const columnsBesideMap = (count: number): number => {
+  // The G2 leaves about 290 dp of height for tiles: three rows are the most that stay glove-sized.
+  if (count <= 3) return 1;
+
+  return count <= 6 ? 2 : 3;
+};
 
 /** More statuses than this (say, with all statuses shown) don't fit beside the map; the tiles take the whole board. */
 export const MAX_TILES_BESIDE_MAP = 8;
