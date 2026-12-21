@@ -9,6 +9,8 @@
 #   - patches/tcfd/netinfo-invalidate.patch: releases netinfo's Android network callback when React Native tears the
 #     module down. Without it every headless reload leaks one, until Android's limit of 100 kills the app (the hourly
 #     crash seen on the G2 with the official 8.34).
+#   - patches/tcfd/map-style-openfreemap.patch: draws the base map from OpenFreeMap, because without Resgrid's APP_KEY the
+#     server sends its website's Mapbox token, whose tiles are refused in the app (403).
 #   - identity (package and name) and the full-screen alert permission, set in the unit variant manifest at build time.
 name: TCFD MDT (Android)
 
@@ -93,6 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           patch -p1 --forward -d node_modules/@react-native-community/netinfo < patches/tcfd/netinfo-invalidate.patch
+          patch -p1 --forward < patches/tcfd/map-style-openfreemap.patch
 
       - name: TCFD identity
         run: |

@@ -1,0 +1,27 @@
+diff --git a/packages/maps/src/provider/style-resolution.ts b/packages/maps/src/provider/style-resolution.ts
+index 5a2257b..80217e8 100644
+--- a/packages/maps/src/provider/style-resolution.ts
++++ b/packages/maps/src/provider/style-resolution.ts
+@@ -55,6 +55,9 @@ export interface MapConfigInput {
+ export const FALLBACK_MAPBOX_DAY_STYLE = 'mapbox://styles/mapbox/streets-v12';
+ export const FALLBACK_MAPBOX_NIGHT_STYLE = 'mapbox://styles/mapbox/dark-v11';
+ export const DEFAULT_MAPBOX_ATTRIBUTION = '© Mapbox © OpenStreetMap';
++const TCFD_DAY_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
++const TCFD_NIGHT_STYLE = 'https://tiles.openfreemap.org/styles/dark';
++const TCFD_ATTRIBUTION = '© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors';
+ export const DEFAULT_RASTER_ATTRIBUTION = '© OpenStreetMap contributors';
+ 
+ export interface RasterStyleSource {
+@@ -95,6 +98,12 @@ export const resolveMapStyleSource = (config: MapConfigInput | null | undefined,
+     return { kind: 'maplibre', url: maplibreUrl, attribution };
+   }
+ 
++  // TCFD fork only: this build has no Resgrid APP_KEY, so the server sends its website's Mapbox token and Mapbox refuses
++  // the tiles (403). Unless the department has its own Mapbox account, use OpenFreeMap: no key, OpenStreetMap data.
++  if (config?.IsDepartmentMapOverride !== true) {
++    return { kind: 'maplibre', url: scheme === 'dark' ? TCFD_NIGHT_STYLE : TCFD_DAY_STYLE, attribution: TCFD_ATTRIBUTION };
++  }
++
+   const raster = resolveRasterSource(config, allowLocalHttp);
+ 
+   // 2. Mapbox style + public token, transformed client-side (§8.3).
