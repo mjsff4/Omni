@@ -135,8 +135,9 @@ export const RigBoard: React.FC = () => {
   const groupName = unit?.GroupName ?? unitInfo?.GroupName ?? '';
   const currentText = status.isPending && status.pendingText ? status.pendingText : status.text;
 
+  // Keyed by orientation: turning the tablet rebuilds the board. Updated in place, the upright sizes stuck to the panels.
   return (
-    <View style={StyleSheet.flatten([styles.screen, { paddingTop: insets.top, paddingLeft: insets.left + 8, paddingRight: insets.right + 8 }])} testID="tcfd-rig-board">
+    <View key={upright ? 'upright' : 'sideways'} style={StyleSheet.flatten([styles.screen, { paddingTop: insets.top, paddingLeft: insets.left + 8, paddingRight: insets.right + 8 }])} testID="tcfd-rig-board">
       {/* Top bar: unit, current status, active call, GPS, clock */}
       <View style={upright ? styles.topBarUpright : styles.topBar}>
         <View style={StyleSheet.flatten([styles.panel, styles.unitPanel, upright ? styles.panelUpright : null])}>
@@ -217,10 +218,9 @@ export const RigBoard: React.FC = () => {
                   const label = option.Text || '';
                   const fontSize = tileFontSizeFor(label, tileWidth, tileHeight, isCurrent);
 
-                  // A tile never changes shape when it becomes or stops being the current status: the border is always
-                  // there (white only on the current one), the CURRENT line is always laid out (transparent on the
-                  // others) and the key changes with the current flag and text size, so the tile is rebuilt fresh
-                  // instead of updated in place (updating it in place blanked its text on the ZX70).
+                  // The border is always there (white only on the current tile) and the CURRENT line sits outside the
+                  // name's layout, so a tile keeps its shape. The key changes with the current flag and text size, so the
+                  // tile is rebuilt fresh instead of updated in place (updating it in place blanked its text on the ZX70).
                   return (
                     <Pressable
                       key={`${id}:${isCurrent ? 'current' : 'other'}:${Math.round(fontSize)}`}
@@ -240,9 +240,11 @@ export const RigBoard: React.FC = () => {
                           {label.toUpperCase()}
                         </Text>
                       </View>
-                      <Text style={StyleSheet.flatten([styles.currentTag, { color: isCurrent ? textColor : 'transparent' }])} allowFontScaling={false} importantForAccessibility="no">
-                        {t('tcfd_rig.current')}
-                      </Text>
+                      {isCurrent ? (
+                        <Text style={StyleSheet.flatten([styles.currentTag, { color: textColor }])} allowFontScaling={false} importantForAccessibility="no">
+                          {t('tcfd_rig.current')}
+                        </Text>
+                      ) : null}
                     </Pressable>
                   );
                 })}
