@@ -11,6 +11,8 @@
 #     crash seen on the G2 with the official 8.34).
 #   - patches/tcfd/map-style-openfreemap.patch: draws the base map from OpenFreeMap, because without Resgrid's APP_KEY the
 #     server sends its website's Mapbox token, whose tiles are refused in the app (403).
+#   - patches/tcfd/location-gps-accuracy.patch: asks for high-accuracy location for the unit. Balanced (Resgrid's choice)
+#     never started the G2's GPS chip, only Wi-Fi and cell positions.
 #   - identity (package and name) and the full-screen alert permission, set in the unit variant manifest at build time.
 name: TCFD MDT (Android)
 
@@ -96,6 +98,7 @@ jobs:
           set -euo pipefail
           patch -p1 --forward -d node_modules/@react-native-community/netinfo < patches/tcfd/netinfo-invalidate.patch
           patch -p1 --forward < patches/tcfd/map-style-openfreemap.patch
+          patch -p1 --forward < patches/tcfd/location-gps-accuracy.patch
 
       - name: TCFD identity
         run: |
