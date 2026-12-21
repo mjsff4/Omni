@@ -7,7 +7,7 @@ index 0c1f6ab..a676c17 100644
      id: 'automotive',
      watcherWithTask: true,
 -    watcherOptions: WATCHER_OPTIONS,
-+    watcherOptions: { ...WATCHER_OPTIONS, accuracy: ACCURACY_HIGH },
++    watcherOptions: { ...WATCHER_OPTIONS, accuracy: ACCURACY_HIGH, distanceInterval: 0 },
      taskOptions: () => ({
 -      accuracy: ACCURACY_BALANCED,
 +      accuracy: ACCURACY_HIGH,

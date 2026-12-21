@@ -13,6 +13,7 @@
 #     server sends its website's Mapbox token, whose tiles are refused in the app (403).
 #   - patches/tcfd/location-gps-accuracy.patch: asks for high-accuracy location for the unit. Balanced (Resgrid's choice)
 #     never started the G2's GPS chip, only Wi-Fi and cell positions.
+#     It also drops the 10 m movement filter, which left a parked rig showing "No GPS" after five minutes.
 #   - identity (package and name) and the full-screen alert permission, set in the unit variant manifest at build time.
 name: TCFD MDT (Android)
 
