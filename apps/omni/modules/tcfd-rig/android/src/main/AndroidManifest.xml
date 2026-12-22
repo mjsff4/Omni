@@ -12,5 +12,9 @@
         <action android:name="android.intent.action.BOOT_COMPLETED" />
       </intent-filter>
     </receiver>
+    <provider
+      android:name="expo.modules.tcfdrig.RigStartProvider"
+      android:authorities="${applicationId}.tcfd-rig-start"
+      android:exported="false" />
   </application>
 </manifest>

@@ -13,6 +13,7 @@ internal object RigLauncher {
   const val TAG = "TcfdRig"
   private const val PREFS_NAME = "tcfd_rig"
   private const val KEY_RIG_MODE = "rig_mode"
+  private const val KEY_FAILED_OPENS = "failed_opens"
 
   private var wakeLock: PowerManager.WakeLock? = null
   private var cpuLock: PowerManager.WakeLock? = null
@@ -34,6 +35,17 @@ internal object RigLauncher {
         acquire()
       }
     }
+  }
+
+  /** True while rig standby runs in this process. A process Android restarted without the app's screens never sets it. */
+  @Synchronized
+  fun isStandbyRunning(): Boolean = cpuLock != null
+
+  /** How often in a row the app was opened without standby starting (say, signed out). */
+  fun failedOpens(context: Context): Int = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_FAILED_OPENS, 0)
+
+  fun setFailedOpens(context: Context, count: Int) {
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putInt(KEY_FAILED_OPENS, count).apply()
   }
 
   fun isRigMode(context: Context): Boolean = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_RIG_MODE, false)

@@ -18,6 +18,8 @@ class TcfdRigModule : Module() {
       val target = context ?: return@AsyncFunction false
       RigLauncher.setRigMode(target, on)
       RigLauncher.holdCpu(target, on)
+      RigLauncher.setFailedOpens(target, 0)
+      if (on) RigBootReceiver.scheduleCheck(target, RigBootReceiver.CHECK_MS) else RigBootReceiver.cancelChecks(target)
       val activity = appContext.currentActivity
       if (activity != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
         activity.runOnUiThread {
@@ -32,7 +34,7 @@ class TcfdRigModule : Module() {
     OnActivityDestroys {
       val target = context
       if (target != null && RigLauncher.isRigMode(target) && appContext.currentActivity?.isFinishing != false) {
-        RigBootReceiver.scheduleOpen(target, REOPEN_DELAY_MS)
+        RigBootReceiver.scheduleCheck(target, REOPEN_DELAY_MS, force = true)
       }
     }
 
