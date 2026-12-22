@@ -1,3 +1,16 @@
+diff --git a/packages/notifications/src/push-notification.ts b/packages/notifications/src/push-notification.ts
+index 55b4e69..40d3c17 100644
+--- a/packages/notifications/src/push-notification.ts
++++ b/packages/notifications/src/push-notification.ts
+@@ -1010,6 +1010,8 @@ class NativePushNotificationService implements PushNotificationService {
+ 
+   async clearBadge(): Promise<void> {
+     if (Platform.OS === 'web') return;
++    // On Android a zero badge clears every notification of the app: it cut the rig dispatch tone off as the app opened.
++    if ((globalThis as { tcfdRigStandby?: { active: boolean } }).tcfdRigStandby?.active) return;
+     await Notifications.setBadgeCountAsync(0).catch(() => undefined);
+   }
+ 
 diff --git a/packages/realtime/src/lifecycle.ts b/packages/realtime/src/lifecycle.ts
 index 2834921..9fb9ee3 100644
 --- a/packages/realtime/src/lifecycle.ts

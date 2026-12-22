@@ -28,6 +28,14 @@ class TcfdRigModule : Module() {
       true
     }
 
+    // Swiping the app away ends it, and nothing would then watch for calls: rig mode opens it again.
+    OnActivityDestroys {
+      val target = context
+      if (target != null && RigLauncher.isRigMode(target) && appContext.currentActivity?.isFinishing != false) {
+        RigBootReceiver.scheduleOpen(target, REOPEN_DELAY_MS)
+      }
+    }
+
     AsyncFunction("canOpenFromBackgroundAsync") { context?.let { RigLauncher.canOpenFromBackground(it) } ?: false }
 
     AsyncFunction("wakeAndOpenAsync") { timeoutMs: Double ->
@@ -40,5 +48,9 @@ class TcfdRigModule : Module() {
       RigLauncher.releaseScreen()
       true
     }
+  }
+
+  private companion object {
+    const val REOPEN_DELAY_MS = 3_000L
   }
 }

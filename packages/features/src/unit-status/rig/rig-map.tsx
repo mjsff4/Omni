@@ -129,14 +129,22 @@ export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongit
         if (!mounted.current || currentCallId.current !== origin.callId) return;
         lastFailureAt.current = null;
         setRouteProblem(null);
-        setRoute({
+        const next: RouteState = {
           ...origin,
           line,
           distanceMeters: data.DistanceMeters,
           durationSeconds: Number.isFinite(data.DurationSeconds) && data.DurationSeconds > 0 ? data.DurationSeconds : null,
           isEstimate: data.IsEstimate === true,
           attribution: data.Attribution || null,
-        });
+        };
+
+        // The server's router didn't answer this time: a road route already on the map beats its straight line.
+        if (next.isEstimate && route && !route.isEstimate && route.callId === origin.callId) {
+          lastFailureAt.current = Date.now();
+
+          return;
+        }
+        setRoute(next);
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || !mounted.current) return;

@@ -11,17 +11,21 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { Siren } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { restoreRigBoard, useRigModeStore } from './rig-mode-store';
 
 /** One change a second: easy to notice, and well under the rate that can trigger seizures. */
 const FLASH_MS = 1000;
 const KEEP_AWAKE_TAG = 'tcfd-rig-alert';
+/** Room for another app's notification banner (the official Resgrid app posts one for the same call). */
+const BANNER_SPACE = 64;
 /** A closed call leaves the call list. Wait a little, so a list that is briefly empty cannot dismiss a live dispatch. */
 const CLOSED_AFTER_MS = 5000;
 
 const DispatchAlert: React.FC<{ callId: string }> = ({ callId }) => {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const listed = useCallsStore((state) => selectCallById(state, callId));
   const [lastSeen, setLastSeen] = useState<CallResultData | undefined>(listed);
   const call = listed ?? lastSeen;
@@ -62,7 +66,7 @@ const DispatchAlert: React.FC<{ callId: string }> = ({ callId }) => {
 
   return (
     <Modal visible animationType="none" statusBarTranslucent onRequestClose={() => undefined}>
-      <View style={StyleSheet.flatten([styles.screen, bright ? styles.bright : styles.dark])} testID="tcfd-rig-alert">
+      <View style={StyleSheet.flatten([styles.screen, { paddingTop: insets.top + BANNER_SPACE }, bright ? styles.bright : styles.dark])} testID="tcfd-rig-alert">
         <View style={styles.titleRow}>
           <View>
             <Siren size={64} color="#ffffff" />
@@ -72,10 +76,10 @@ const DispatchAlert: React.FC<{ callId: string }> = ({ callId }) => {
           </Text>
         </View>
         <View style={styles.details}>
-          <Text style={styles.name} numberOfLines={3} allowFontScaling={false}>
+          <Text style={styles.name} numberOfLines={2} allowFontScaling={false}>
             {`${call?.Number ? `#${call.Number} ` : ''}${name}`}
           </Text>
-          <Text style={styles.address} numberOfLines={3} allowFontScaling={false}>
+          <Text style={styles.address} numberOfLines={2} allowFontScaling={false}>
             {address}
           </Text>
         </View>

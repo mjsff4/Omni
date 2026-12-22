@@ -144,14 +144,15 @@ export const boundsOf = (points: readonly LngLat[]): { ne: LngLat; sw: LngLat } 
 
 /**
  * Whether to ask the server for a route now: for a new call, after a failure once the retry wait has passed, or once
- * the rig has driven far enough from where the current route started. A parked rig never asks again.
+ * the rig has driven far enough from where the current route started. The server's straight-line estimate means its
+ * router didn't answer, so that is asked again too, moving or not. With a road route a parked rig never asks again.
  */
 export const shouldRequestRoute = (args: {
   callId: string | null;
   latitude: number | null;
   longitude: number | null;
   nowMs: number;
-  current: RouteOrigin | null;
+  current: (RouteOrigin & { isEstimate?: boolean }) | null;
   lastFailureAt: number | null;
   inFlight: boolean;
 }): boolean => {
@@ -162,6 +163,8 @@ export const shouldRequestRoute = (args: {
   if (lastFailureAt !== null && nowMs - lastFailureAt < ROUTE_RETRY_MS) return false;
 
   if (!current || current.callId !== callId) return true;
+
+  if (current.isEstimate) return nowMs - current.requestedAt >= ROUTE_RETRY_MS;
 
   if (nowMs - current.requestedAt < ROUTE_REFRESH_MS) return false;
 
