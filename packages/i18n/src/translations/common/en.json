@@ -6552,9 +6552,12 @@
     }
   },
   "tcfd_rig": {
+    "alert_acknowledge": "ACKNOWLEDGE",
+    "alert_title": "DISPATCHED",
     "arrive": "Arrive {{time}}",
     "back_to_board": "Back to rig board",
     "current": "CURRENT",
+    "dispatch_channel": "Rig dispatch alert",
     "enter": "Rig mode",
     "exit": "Exit rig mode",
     "exit_hint": "Hold to turn rig mode off",
@@ -6579,6 +6582,9 @@
     "route_offline": "No route right now (no signal?)",
     "show_map": "MAP",
     "since": "since {{time}} · {{elapsed}}",
+    "standby_body": "Watching for calls",
+    "standby_channel": "Rig standby",
+    "standby_title": "Rig mode is on",
     "straight_line": "{{distance}} straight line",
     "unknown_status": "Unknown",
     "use_navigate": "NAVIGATE can still look up the address",

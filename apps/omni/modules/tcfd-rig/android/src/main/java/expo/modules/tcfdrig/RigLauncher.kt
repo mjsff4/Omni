@@ -1,0 +1,79 @@
+package expo.modules.tcfdrig
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import android.util.Log
+
+/** What the module and the boot receiver share: the rig mode flag, waking the screen and bringing the app forward. */
+internal object RigLauncher {
+  const val TAG = "TcfdRig"
+  private const val PREFS_NAME = "tcfd_rig"
+  private const val KEY_RIG_MODE = "rig_mode"
+
+  private var wakeLock: PowerManager.WakeLock? = null
+  private var cpuLock: PowerManager.WakeLock? = null
+
+  fun setRigMode(context: Context, on: Boolean) {
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_RIG_MODE, on).apply()
+  }
+
+  /** Keeps the processor running with the screen off, so the live connection and the call checks do not stall. */
+  @Synchronized
+  fun holdCpu(context: Context, on: Boolean) {
+    if (!on) {
+      cpuLock?.let { if (it.isHeld) it.release() }
+      cpuLock = null
+    } else if (cpuLock == null) {
+      val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+      cpuLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tcfd:rig-standby").apply {
+        setReferenceCounted(false)
+        acquire()
+      }
+    }
+  }
+
+  fun isRigMode(context: Context): Boolean = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_RIG_MODE, false)
+
+  fun canOpenFromBackground(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(context)
+
+  private fun launchIntent(context: Context): Intent? =
+    context.packageManager.getLaunchIntentForPackage(context.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+
+  fun launchPendingIntent(context: Context, requestCode: Int): PendingIntent? =
+    launchIntent(context)?.let { PendingIntent.getActivity(context, requestCode, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
+
+  /** Turns the screen on and keeps it on for [timeoutMs], or until [releaseScreen]. */
+  @Suppress("DEPRECATION")
+  @Synchronized
+  fun wakeScreen(context: Context, timeoutMs: Long) {
+    releaseScreen()
+    val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    wakeLock = power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE, "tcfd:rig-alert").apply {
+      setReferenceCounted(false)
+      acquire(timeoutMs)
+    }
+  }
+
+  @Synchronized
+  fun releaseScreen() {
+    wakeLock?.let { if (it.isHeld) it.release() }
+    wakeLock = null
+  }
+
+  /** Brings the app to the front. False when Android will not allow it from the background. */
+  fun open(context: Context): Boolean {
+    if (!canOpenFromBackground(context)) return false
+    return try {
+      val intent = launchIntent(context) ?: return false
+      context.startActivity(intent)
+      true
+    } catch (error: Exception) {
+      Log.w(TAG, "Could not open the app", error)
+      false
+    }
+  }
+}

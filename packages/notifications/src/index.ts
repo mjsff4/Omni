@@ -196,3 +196,6 @@ export {
   useExactAlarmAccess,
   wantedReminders,
 };
+
+// TCFD MDT (Mjsff4 fork): rig standby and the dispatch alert
+export { alertRigDispatch, clearRigDispatchAlert, ensureRigStandby, type RigDispatchAlert, startRigStandby, stopRigStandby } from './tcfd-rig-alert';

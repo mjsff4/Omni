@@ -4,14 +4,17 @@
  * mode on. Registered by apps/omni/shell-registrations.tsx for the Unit app only.
  */
 import { useCapability } from '@resgrid/config';
+import { setRigModeOnDevice } from '@resgrid/core/device/tcfd-rig-device';
 import { useStatusContext } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
+import { startRigStandby, stopRigStandby } from '@resgrid/notifications';
 import { Pressable, Text, View } from '@resgrid/ui';
 import { Truck } from 'lucide-react-native';
 import React, { useEffect } from 'react';
 import { BackHandler, StyleSheet } from 'react-native';
 
 import { RigBoard } from './rig-board';
+import { RigDispatchAlertHost } from './rig-dispatch-alert';
 import { openRigBoard, restoreRigBoard, useRigModeStore } from './rig-mode-store';
 import { useRigDispatchWatch } from './use-rig-dispatch';
 
@@ -24,6 +27,19 @@ export const RigBoardHost: React.FC = () => {
 
   useRigDispatchWatch(rigMode, activeUnitId);
 
+  // While rig mode is on: open after the tablet starts, show over the lock screen and keep running in the background.
+  useEffect(() => {
+    void setRigModeOnDevice(rigMode);
+
+    if (!rigMode) return undefined;
+    void startRigStandby();
+
+    return () => {
+      void stopRigStandby();
+      useRigModeStore.getState().setAlertCall(null);
+    };
+  }, [rigMode]);
+
   useEffect(() => {
     if (!shown) return undefined;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
@@ -31,7 +47,12 @@ export const RigBoardHost: React.FC = () => {
     return () => subscription.remove();
   }, [shown]);
 
-  return shown ? <RigBoard /> : null;
+  return (
+    <>
+      {shown ? <RigBoard /> : null}
+      {isUnitDevice ? <RigDispatchAlertHost /> : null}
+    </>
+  );
 };
 
 /** Under the app bar while rig mode is on but the board is tucked away: one tap brings it back. */

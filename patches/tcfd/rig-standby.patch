@@ -1,0 +1,62 @@
+diff --git a/packages/realtime/src/lifecycle.ts b/packages/realtime/src/lifecycle.ts
+index 2834921..9fb9ee3 100644
+--- a/packages/realtime/src/lifecycle.ts
++++ b/packages/realtime/src/lifecycle.ts
+@@ -36,7 +36,10 @@ export interface RealtimeLifecycleOptions {
+   resumeDelayMs?: number;
+ }
+ 
+-const isBackgroundState = (state: AppLifecycleState): boolean => !state.isActive && (state.appState === 'background' || state.appState === 'inactive');
++/** TCFD rig standby (packages/notifications/src/tcfd-rig-alert.ts): the hubs stay up in the background while it is on. */
++const isRigStandby = (): boolean => (globalThis as { tcfdRigStandby?: { active: boolean } }).tcfdRigStandby?.active === true;
++
++const isBackgroundState = (state: AppLifecycleState): boolean => !isRigStandby() && !state.isActive && (state.appState === 'background' || state.appState === 'inactive');
+ 
+ export function createRealtimeLifecycle(options: RealtimeLifecycleOptions = {}): RealtimeLifecycleController {
+   const backgroundGraceMs = options.backgroundGraceMs ?? BACKGROUND_DISCONNECT_GRACE_MS;
+@@ -52,7 +55,7 @@ export function createRealtimeLifecycle(options: RealtimeLifecycleOptions = {}):
+   const watchdog: HubWatchdog | null = options.watchdog !== undefined ? options.watchdog : isHubWatchdogEnabled() ? createHubWatchdog({ isBusy: () => processing > 0 }) : null;
+ 
+   const canRun = (): boolean => session.isSignedIn && session.isReady;
+-  const isForeground = (): boolean => isWeb() || getAppLifecycleState().isActive;
++  const isForeground = (): boolean => isWeb() || isRigStandby() || getAppLifecycleState().isActive;
+ 
+   const clearTimers = (): void => {
+     if (backgroundTimer) clearTimeout(backgroundTimer);
+diff --git a/packages/voice/src/livekit/foreground-service.ts b/packages/voice/src/livekit/foreground-service.ts
+index bf55ebd..4569d89 100644
+--- a/packages/voice/src/livekit/foreground-service.ts
++++ b/packages/voice/src/livekit/foreground-service.ts
+@@ -53,6 +53,11 @@ export const VOICE_FOREGROUND_NOTIFICATION_ID = 'resgrid-voice-session';
+ 
+ let serviceRegistered = false;
+ 
++/** TCFD rig standby already runs notifee's one foreground service; voice then rides on it instead of starting its own. */
++const rigStandby = () => (globalThis as { tcfdRigStandby?: { active: boolean; resume: () => void } }).tcfdRigStandby;
++
++let ownsService = false;
++
+ /**
+  * The Android foreground service that keeps a PTT call alive in the background (Unit livekit-store). Microphone type
+  * only: it keeps capture legal while backgrounded — a headset or BLE handset press can unmute with the screen off — and
+@@ -80,7 +85,8 @@ export function createNotifeeForegroundService(options: NotifeeForegroundService
+     start: async () => {
+       const api = notifee();
+ 
+-      if (!api) return;
++      if (!api || rigStandby()?.active) return;
++      ownsService = true;
+ 
+       if (!serviceRegistered) {
+         // The service lives as long as this promise is pending; stopForegroundService() ends it.
+@@ -106,7 +112,10 @@ export function createNotifeeForegroundService(options: NotifeeForegroundService
+       });
+     },
+     stop: async () => {
++      if (!ownsService && rigStandby()?.active) return;
++      ownsService = false;
+       await notifee()?.stopForegroundService();
++      rigStandby()?.resume();
+     },
+   };
+ }

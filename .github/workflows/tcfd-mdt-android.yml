@@ -100,13 +100,14 @@ jobs:
           patch -p1 --forward -d node_modules/@react-native-community/netinfo < patches/tcfd/netinfo-invalidate.patch
           patch -p1 --forward < patches/tcfd/map-style-openfreemap.patch
           patch -p1 --forward < patches/tcfd/location-gps-accuracy.patch
+          patch -p1 --forward < patches/tcfd/rig-standby.patch
 
       - name: TCFD identity
         run: |
           set -euo pipefail
           f=apps/omni/variants/unit/variant.json
           jq --arg pkg "$TCFD_PACKAGE" --arg name "$TCFD_NAME" \
-            '.identity.android.package = $pkg | .identity.name = $name | .native.androidPermissions += ["android.permission.USE_FULL_SCREEN_INTENT"]' \
+            '.identity.android.package = $pkg | .identity.name = $name | .native.androidPermissions += ["android.permission.USE_FULL_SCREEN_INTENT"] | .capabilities.realtime.hubWatchdog = true' \
             "$f" > "$RUNNER_TEMP/variant.json"
           mv "$RUNNER_TEMP/variant.json" "$f"
           git --no-pager diff -- "$f"

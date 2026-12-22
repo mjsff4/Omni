@@ -1,6 +1,8 @@
 import { type CallsState, isCallActiveState, selectActiveCalls, selectCallById, useCallsStore, useUnitStatusStore } from '@resgrid/data';
-import { isUnitDispatchType } from '@resgrid/features/calls';
+import { isUnitDispatchType, revealedCallText } from '@resgrid/features/calls';
+import { translate } from '@resgrid/i18n';
 import type { CallResultData } from '@resgrid/models';
+import { alertRigDispatch, ensureRigStandby } from '@resgrid/notifications';
 import { type RealtimeEventName, useRealtimeRefetch } from '@resgrid/realtime';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
@@ -50,7 +52,15 @@ export function useRigDispatchWatch(enabled: boolean, unitId: string | null): vo
 
     seen.current = { unitId, callIds: new Set([...(known ?? []), ...mine.map((call) => call.CallId)]) };
 
-    if (fresh) useRigModeStore.getState().markNewCall(fresh.CallId);
+    if (fresh) {
+      const rig = useRigModeStore.getState();
+      rig.markNewCall(fresh.CallId);
+      rig.setAlertCall(fresh.CallId);
+      void alertRigDispatch({
+        title: translate('tcfd_rig.alert_title'),
+        body: [revealedCallText(fresh, 'Name'), revealedCallText(fresh, 'Address')].filter(Boolean).join(' · ') || translate('tcfd_rig.new_call'),
+      });
+    }
   }, [unitId]);
 
   useRealtimeRefetch(RIG_REFRESH_EVENTS, refresh, active);
@@ -58,7 +68,10 @@ export function useRigDispatchWatch(enabled: boolean, unitId: string | null): vo
   useEffect(() => {
     if (!active) return undefined;
     void refresh();
-    const timer = setInterval(() => void refresh(), RIG_POLL_MS);
+    const timer = setInterval(() => {
+      void refresh();
+      void ensureRigStandby();
+    }, RIG_POLL_MS);
 
     return () => clearInterval(timer);
   }, [active, refresh]);

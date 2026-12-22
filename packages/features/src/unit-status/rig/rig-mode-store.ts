@@ -18,10 +18,13 @@ export interface RigModeState {
   minimized: boolean;
   /** The call last dispatched to the unit while rig mode was on, for the NEW CALL flag (not persisted). */
   newCall: { callId: string; at: number } | null;
+  /** The call whose full-screen alert is up until the crew acknowledges it (not persisted). */
+  alertCallId: string | null;
   setEnabled: (enabled: boolean) => void;
   setMapHidden: (hidden: boolean) => void;
   setMinimized: (minimized: boolean) => void;
   markNewCall: (callId: string | null) => void;
+  setAlertCall: (callId: string | null) => void;
 }
 
 type PersistedRigMode = Pick<RigModeState, 'enabled' | 'mapHidden'>;
@@ -37,10 +40,12 @@ export const useRigModeStore = create<RigModeState>()(
       mapHidden: false,
       minimized: false,
       newCall: null,
+      alertCallId: null,
       setEnabled: (enabled) => set({ enabled, minimized: false }),
       setMapHidden: (mapHidden) => set({ mapHidden }),
       setMinimized: (minimized) => set({ minimized }),
       markNewCall: (callId) => set({ newCall: callId ? { callId, at: Date.now() } : null }),
+      setAlertCall: (alertCallId) => set({ alertCallId }),
     }),
     dataPersistOptions<RigModeState, PersistedRigMode>({
       name: RIG_MODE_STORE_NAME,
