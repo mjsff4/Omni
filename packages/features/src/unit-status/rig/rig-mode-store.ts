@@ -16,7 +16,7 @@ export interface RigModeState {
   mapHidden: boolean;
   /** The board is tucked away for now (not persisted: every app start opens it again while rig mode is on). */
   minimized: boolean;
-  /** When the active call last changed while rig mode was on, for the NEW CALL flag (not persisted). */
+  /** The call last dispatched to the unit while rig mode was on, for the NEW CALL flag (not persisted). */
   newCall: { callId: string; at: number } | null;
   setEnabled: (enabled: boolean) => void;
   setMapHidden: (hidden: boolean) => void;
@@ -73,5 +73,5 @@ export function restoreRigBoard(): void {
   useRigModeStore.getState().setMinimized(false);
 }
 
-/** How long a newly assigned active call is flagged NEW CALL. */
+/** How long a newly dispatched call is flagged NEW CALL. */
 export const NEW_CALL_FLAG_MS = 2 * 60 * 1000;

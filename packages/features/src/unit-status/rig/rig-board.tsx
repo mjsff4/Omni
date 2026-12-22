@@ -7,7 +7,6 @@
  */
 import { pushRoutePath } from '@resgrid/core/navigation/route-paths';
 import { parseUtcMs } from '@resgrid/core';
-import { selectCallById, useCallsStore } from '@resgrid/data';
 import { callLocationTarget, callPoint, callRoutes, revealedCallText } from '@resgrid/features/calls';
 import { useNavigationHandoff } from '@resgrid/features/contacts';
 import { useInAppNavigationAvailable } from '@resgrid/features/navigation/hooks/use-in-app-navigation';
@@ -25,7 +24,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useActiveUnit } from '../hooks/use-active-unit';
 import { columnsBesideMap, columnsFor, columnsUpright, formatClock, formatElapsed, type GpsHealth, MAX_TILES_BESIDE_MAP, tileFontSizeFor } from './rig-geo';
 import { RigMap } from './rig-map';
-import { minimizeRigBoard, NEW_CALL_FLAG_MS, useRigModeStore } from './rig-mode-store';
+import { minimizeRigBoard, useRigModeStore } from './rig-mode-store';
+import { useRigCall } from './use-rig-dispatch';
 
 const BOARD_BACKGROUND = '#0b1220';
 const PANEL_BACKGROUND = '#162033';
@@ -47,13 +47,11 @@ export const RigBoard: React.FC = () => {
   const inAppNavigation = useInAppNavigationAvailable();
   const context = useStatusContext();
   const { unitId, unit, unitInfo, statuses, status } = useActiveUnit();
-  const activeCallId = context.activeCallId;
-  const call = useCallsStore((state) => (activeCallId ? selectCallById(state, activeCallId) : undefined)) ?? null;
   const location = useCurrentLocation();
   const mapHidden = useRigModeStore((state) => state.mapHidden);
-  const newCall = useRigModeStore((state) => state.newCall);
 
   const [now, setNow] = useState(() => Date.now());
+  const { call, isNew: isNewCall, otherCount } = useRigCall(unitId, context.activeCallId, now);
   const [showAll, setShowAll] = useState(false);
   const [sheet, setSheet] = useState<SheetRequest | null>(null);
   const [gridSize, setGridSize] = useState({ width: 0, height: 0 });
@@ -85,7 +83,6 @@ export const RigBoard: React.FC = () => {
   const gpsColor = gpsHealth === 'good' ? '#22c55e' : gpsHealth === 'stale' ? '#f59e0b' : '#ef4444';
   const gpsLabel = gpsHealth === 'none' ? t('tcfd_rig.gps_none') : gpsHealth === 'stale' ? t('tcfd_rig.gps_stale') : t('tcfd_rig.gps_ok', { meters: Math.round(location?.accuracy ?? 0) });
 
-  const isNewCall = !!call && !!newCall && newCall.callId === call.CallId && now - newCall.at < NEW_CALL_FLAG_MS;
   const callName = call ? (revealedCallText(call, 'Name') ?? '') : '';
   const callAddress = call ? (revealedCallText(call, 'Address') ?? '') : '';
   const callTitle = call ? `${call.Number ? `#${call.Number} ` : ''}${callName}` : t('tcfd_rig.no_call');
@@ -135,58 +132,82 @@ export const RigBoard: React.FC = () => {
   const groupName = unit?.GroupName ?? unitInfo?.GroupName ?? '';
   const currentText = status.isPending && status.pendingText ? status.pendingText : status.text;
 
+  const unitPanel = (
+    <View style={StyleSheet.flatten([styles.panel, styles.unitPanel, upright ? styles.panelUpright : null])}>
+      <Text style={styles.unitName} numberOfLines={1}>
+        {unitName || t('tcfd_rig.no_unit')}
+      </Text>
+      <Text style={styles.mutedText} numberOfLines={1}>
+        {groupName}
+      </Text>
+    </View>
+  );
+  const statusPanel = (
+    <View style={StyleSheet.flatten([styles.panel, styles.statusPanel, upright ? styles.panelUpright : null, { backgroundColor: currentColors.backgroundColor }])}>
+      <Text style={StyleSheet.flatten([styles.currentStatusText, { color: currentColors.textColor }])} numberOfLines={1}>
+        {(currentText ?? t('tcfd_rig.unknown_status')).toUpperCase()}
+      </Text>
+      <Text style={StyleSheet.flatten([styles.sinceText, { color: currentColors.textColor }])} numberOfLines={1}>
+        {status.isPending ? t('status.pending_sync') : statusSince ? t('tcfd_rig.since', { time: formatClock(statusSince), elapsed: formatElapsed(statusSince, now) }) : ''}
+      </Text>
+    </View>
+  );
+  const callPanel = (
+    <Pressable
+      style={StyleSheet.flatten([styles.panel, styles.callPanel, upright ? styles.panelUpright : null, isNewCall ? styles.callPanelNew : null])}
+      onPress={handleOpenCall}
+      disabled={!call}
+      accessibilityRole="button"
+      testID="tcfd-rig-call"
+    >
+      <View style={styles.row}>
+        <View>
+          <Siren size={22} color={isNewCall ? '#ffffff' : call ? '#f87171' : MUTED_TEXT} />
+        </View>
+        {isNewCall ? <Text style={styles.newCallTag}>{t('tcfd_rig.new_call')}</Text> : null}
+        <Text style={styles.callTitle} numberOfLines={1}>
+          {callTitle}
+        </Text>
+        {otherCount > 0 ? <Text style={styles.otherCallsTag}>{`+${otherCount}`}</Text> : null}
+      </View>
+      <Text style={styles.mutedText} numberOfLines={1}>
+        {callAddress}
+      </Text>
+    </Pressable>
+  );
+  const gpsPanel = (
+    <View style={StyleSheet.flatten([styles.panel, styles.gpsPanel, upright ? styles.panelUpright : null])}>
+      <View style={StyleSheet.flatten([styles.gpsDot, { backgroundColor: gpsColor }])} />
+      <Text style={styles.gpsText} numberOfLines={1}>
+        {gpsLabel}
+      </Text>
+      <Text style={styles.clockText}>{formatClock(now)}</Text>
+    </View>
+  );
+
   // Keyed by orientation: turning the tablet rebuilds the board. Updated in place, the upright sizes stuck to the panels.
   return (
     <View key={upright ? 'upright' : 'sideways'} style={StyleSheet.flatten([styles.screen, { paddingTop: insets.top, paddingLeft: insets.left + 8, paddingRight: insets.right + 8 }])} testID="tcfd-rig-board">
-      {/* Top bar: unit, current status, active call, GPS, clock */}
-      <View style={upright ? styles.topBarUpright : styles.topBar}>
-        <View style={StyleSheet.flatten([styles.panel, styles.unitPanel, upright ? styles.panelUpright : null])}>
-          <Text style={styles.unitName} numberOfLines={1}>
-            {unitName || t('tcfd_rig.no_unit')}
-          </Text>
-          <Text style={styles.mutedText} numberOfLines={1}>
-            {groupName}
-          </Text>
-        </View>
-
-        <View style={StyleSheet.flatten([styles.panel, styles.statusPanel, upright ? styles.panelUpright : null, { backgroundColor: currentColors.backgroundColor }])}>
-          <Text style={StyleSheet.flatten([styles.currentStatusText, { color: currentColors.textColor }])} numberOfLines={1}>
-            {(currentText ?? t('tcfd_rig.unknown_status')).toUpperCase()}
-          </Text>
-          <Text style={StyleSheet.flatten([styles.sinceText, { color: currentColors.textColor }])} numberOfLines={1}>
-            {status.isPending ? t('status.pending_sync') : statusSince ? t('tcfd_rig.since', { time: formatClock(statusSince), elapsed: formatElapsed(statusSince, now) }) : ''}
-          </Text>
-        </View>
-
-        <Pressable
-          style={StyleSheet.flatten([styles.panel, styles.callPanel, upright ? styles.panelUpright : null, isNewCall ? styles.callPanelNew : null])}
-          onPress={handleOpenCall}
-          disabled={!call}
-          accessibilityRole="button"
-          testID="tcfd-rig-call"
-        >
-          <View style={styles.row}>
-            <View>
-              <Siren size={22} color={isNewCall ? '#ffffff' : call ? '#f87171' : MUTED_TEXT} />
-            </View>
-            {isNewCall ? <Text style={styles.newCallTag}>{t('tcfd_rig.new_call')}</Text> : null}
-            <Text style={styles.callTitle} numberOfLines={1}>
-              {callTitle}
-            </Text>
+      {/* Top bar: unit, current status, call, GPS, clock. Two fixed rows upright: wrapping stacked all four on the ZX70. */}
+      {upright ? (
+        <View style={styles.topBarUpright}>
+          <View style={styles.topRowUpright}>
+            {unitPanel}
+            {statusPanel}
           </View>
-          <Text style={styles.mutedText} numberOfLines={1}>
-            {callAddress}
-          </Text>
-        </Pressable>
-
-        <View style={StyleSheet.flatten([styles.panel, styles.gpsPanel, upright ? styles.panelUpright : null])}>
-          <View style={StyleSheet.flatten([styles.gpsDot, { backgroundColor: gpsColor }])} />
-          <Text style={styles.gpsText} numberOfLines={1}>
-            {gpsLabel}
-          </Text>
-          <Text style={styles.clockText}>{formatClock(now)}</Text>
+          <View style={styles.topRowUpright}>
+            {callPanel}
+            {gpsPanel}
+          </View>
         </View>
-      </View>
+      ) : (
+        <View style={styles.topBar}>
+          {unitPanel}
+          {statusPanel}
+          {callPanel}
+          {gpsPanel}
+        </View>
+      )}
 
       <View style={StyleSheet.flatten([styles.middle, upright ? styles.middleUpright : null])}>
         {/* Map: rig, call and route (beside the tiles unless TILES ONLY is on) */}
@@ -230,7 +251,7 @@ export const RigBoard: React.FC = () => {
                       accessibilityRole="button"
                       accessibilityLabel={isCurrent ? `${label}, ${t('status.current')}` : label}
                     >
-                      <View style={styles.tileContent}>
+                      <View style={StyleSheet.flatten([styles.tileContent, isCurrent ? styles.tileContentCurrent : null])}>
                         <Text
                           style={StyleSheet.flatten([styles.tileText, { color: textColor, fontSize, lineHeight: Math.round(fontSize * 1.15) }])}
                           numberOfLines={2}
@@ -315,8 +336,9 @@ export const RigBoard: React.FC = () => {
 const styles = StyleSheet.create({
   screen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: BOARD_BACKGROUND, zIndex: 1000, elevation: 1000 },
   topBar: { flexDirection: 'row', height: 84, paddingTop: 8, gap: 8 },
-  topBarUpright: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: 8, gap: 8 },
-  panelUpright: { flexGrow: 1, flexShrink: 1, flexBasis: '45%', height: 76 },
+  topBarUpright: { paddingTop: 8, gap: 8 },
+  topRowUpright: { flexDirection: 'row', height: 76, gap: 8 },
+  panelUpright: { flex: 1 },
   panel: {
     borderRadius: 12,
     backgroundColor: PANEL_BACKGROUND,
@@ -330,6 +352,7 @@ const styles = StyleSheet.create({
   callPanel: { flex: 2.4 },
   callPanelNew: { backgroundColor: '#b91c1c', borderColor: '#fecaca' },
   newCallTag: { color: '#ffffff', fontSize: 15, fontWeight: 'bold', letterSpacing: 1, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, backgroundColor: '#7f1d1d' },
+  otherCallsTag: { color: '#ffffff', fontSize: 15, fontWeight: 'bold', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, backgroundColor: '#b45309' },
   gpsPanel: { flex: 2.4, flexDirection: 'row', alignItems: 'center', gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   unitName: { color: '#ffffff', fontSize: 24, fontWeight: '800' },
@@ -351,6 +374,8 @@ const styles = StyleSheet.create({
   tile: { flex: 1, borderRadius: 16, borderWidth: 6, justifyContent: 'center', alignItems: 'center', minHeight: 48 },
   tileSpacer: { backgroundColor: 'transparent', borderWidth: 0 },
   tileContent: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  // Lifts the name clear of the CURRENT line.
+  tileContentCurrent: { paddingBottom: 18 },
   tileText: { fontWeight: 'bold', textAlign: 'center', paddingHorizontal: 4 },
   currentTag: { position: 'absolute', left: 0, right: 0, bottom: 4, textAlign: 'center', fontSize: 14, fontWeight: '800', letterSpacing: 2, opacity: 0.9 },
   footer: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingTop: 2, gap: 10 },

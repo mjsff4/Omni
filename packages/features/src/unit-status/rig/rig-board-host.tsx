@@ -4,6 +4,7 @@
  * mode on. Registered by apps/omni/shell-registrations.tsx for the Unit app only.
  */
 import { useCapability } from '@resgrid/config';
+import { useStatusContext } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import { Pressable, Text, View } from '@resgrid/ui';
 import { Truck } from 'lucide-react-native';
@@ -12,11 +13,16 @@ import { BackHandler, StyleSheet } from 'react-native';
 
 import { RigBoard } from './rig-board';
 import { openRigBoard, restoreRigBoard, useRigModeStore } from './rig-mode-store';
+import { useRigDispatchWatch } from './use-rig-dispatch';
 
 /** The board over the app while rig mode is on and the board is not tucked away. Android Back does not leave it. */
 export const RigBoardHost: React.FC = () => {
   const isUnitDevice = useCapability('status').subject === 'unit';
-  const shown = useRigModeStore((state) => state.enabled && !state.minimized) && isUnitDevice;
+  const { activeUnitId } = useStatusContext();
+  const rigMode = useRigModeStore((state) => state.enabled) && isUnitDevice;
+  const shown = useRigModeStore((state) => !state.minimized) && rigMode;
+
+  useRigDispatchWatch(rigMode, activeUnitId);
 
   useEffect(() => {
     if (!shown) return undefined;

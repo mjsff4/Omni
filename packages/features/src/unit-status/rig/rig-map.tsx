@@ -44,7 +44,7 @@ const RIG_COLOR = '#2563eb';
 const CALL_COLOR = '#dc2626';
 // top, right, bottom, left: room at the bottom for the distance card
 const FIT_PADDING: [number, number, number, number] = [60, 50, 120, 50];
-const FIT_PADDING_COMPACT: [number, number, number, number] = [30, 40, 80, 40];
+const FIT_PADDING_COMPACT: [number, number, number, number] = [24, 40, 110, 40];
 const SINGLE_POINT_ZOOM = 14;
 const REFIT_MS = 15 * 1000;
 const REFIT_METERS = 80;
