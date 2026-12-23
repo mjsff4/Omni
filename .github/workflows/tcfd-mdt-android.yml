@@ -14,6 +14,7 @@
 #   - patches/tcfd/location-gps-accuracy.patch: asks for high-accuracy location for the unit. Balanced (Resgrid's choice)
 #     never started the G2's GPS chip, only Wi-Fi and cell positions.
 #     It also drops the 10 m movement filter, which left a parked rig showing "No GPS" after five minutes.
+#   - patches/tcfd/location-false-jump.patch: ignores a position the rig cannot have driven to (false GPS fixes indoors).
 #   - identity (package and name) and the full-screen alert permission, set in the unit variant manifest at build time.
 name: TCFD MDT (Android)
 
@@ -101,6 +102,7 @@ jobs:
           patch -p1 --forward < patches/tcfd/map-style-openfreemap.patch
           patch -p1 --forward < patches/tcfd/location-gps-accuracy.patch
           patch -p1 --forward < patches/tcfd/rig-standby.patch
+          patch -p1 --forward < patches/tcfd/location-false-jump.patch
 
       - name: TCFD identity
         run: |

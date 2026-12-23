@@ -4,14 +4,14 @@
  * mode on. Registered by apps/omni/shell-registrations.tsx for the Unit app only.
  */
 import { useCapability } from '@resgrid/config';
-import { setRigModeOnDevice } from '@resgrid/core/device/tcfd-rig-device';
+import { isRigModeReturning, onRigModeReturn, setRigModeOnDevice } from '@resgrid/core/device/tcfd-rig-device';
 import { useStatusContext } from '@resgrid/features/status';
 import { useTranslation } from '@resgrid/i18n';
 import { startRigStandby, stopRigStandby } from '@resgrid/notifications';
 import { Pressable, Text, View } from '@resgrid/ui';
 import { Truck } from 'lucide-react-native';
 import React, { useEffect } from 'react';
-import { BackHandler, StyleSheet } from 'react-native';
+import { AppState, BackHandler, StyleSheet } from 'react-native';
 
 import { RigBoard } from './rig-board';
 import { RigDispatchAlertHost } from './rig-dispatch-alert';
@@ -26,6 +26,27 @@ export const RigBoardHost: React.FC = () => {
   const shown = useRigModeStore((state) => !state.minimized) && rigMode;
 
   useRigDispatchWatch(rigMode, activeUnitId);
+
+  // Rig mode comes back by itself once the tablet has been left alone. Told while the app runs, else asked at start and
+  // whenever the app comes to the front.
+  useEffect(() => {
+    if (!isUnitDevice) return undefined;
+    const follow = () => {
+      void isRigModeReturning().then((returning) => {
+        if (returning) openRigBoard();
+      });
+    };
+    follow();
+    const unsubscribe = onRigModeReturn(openRigBoard);
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') follow();
+    });
+
+    return () => {
+      unsubscribe();
+      subscription.remove();
+    };
+  }, [isUnitDevice]);
 
   // While rig mode is on: open after the tablet starts, show over the lock screen and keep running in the background.
   useEffect(() => {

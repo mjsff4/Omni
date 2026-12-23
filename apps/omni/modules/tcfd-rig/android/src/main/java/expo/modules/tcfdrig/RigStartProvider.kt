@@ -15,7 +15,7 @@ class RigStartProvider : ContentProvider() {
   override fun onCreate(): Boolean {
     val target = context ?: return true
     try {
-      if (RigLauncher.isRigMode(target)) {
+      if (RigLauncher.isRigMode(target) || RigLauncher.hasLeftRigMode(target)) {
         // Right after the tablet starts, opening the app too early crashed it.
         val starting = SystemClock.elapsedRealtime() < STARTING_MS
         RigBootReceiver.scheduleCheck(target, if (starting) RigBootReceiver.BOOT_DELAY_MS else START_CHECK_MS)

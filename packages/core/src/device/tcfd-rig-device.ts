@@ -9,6 +9,8 @@ interface TcfdRigModule {
   canOpenFromBackgroundAsync(): Promise<boolean>;
   wakeAndOpenAsync(timeoutMs: number): Promise<boolean>;
   releaseScreenAsync(): Promise<boolean>;
+  isReturningAsync(): Promise<boolean>;
+  addListener(event: 'onRigReturn', listener: () => void): { remove: () => void };
 }
 
 let cached: TcfdRigModule | null | undefined;
@@ -34,3 +36,18 @@ export const wakeAndOpen = (timeoutMs: number): Promise<boolean> => call((module
 
 /** Lets the screen turn off normally again. */
 export const releaseScreen = (): Promise<boolean> => call((module) => module.releaseScreenAsync());
+
+/** Whether rig mode came back by itself (nobody touched the tablet for a while) and the app has not followed yet. */
+export const isRigModeReturning = (): Promise<boolean> => call((module) => module.isReturningAsync());
+
+/** Calls `listener` when rig mode comes back by itself while the app runs. Returns the unsubscribe. */
+export const onRigModeReturn = (listener: () => void): (() => void) => {
+  try {
+    if (cached === undefined) cached = requireOptionalNativeModule<TcfdRigModule>('TcfdRig');
+    const subscription = cached?.addListener('onRigReturn', listener);
+
+    return () => subscription?.remove();
+  } catch {
+    return () => undefined;
+  }
+};

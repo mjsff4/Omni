@@ -1,0 +1,71 @@
+diff --git a/packages/location/src/location-fix.ts b/packages/location/src/location-fix.ts
+index ba79831..0cf2fa3 100644
+--- a/packages/location/src/location-fix.ts
++++ b/packages/location/src/location-fix.ts
+@@ -3,10 +3,11 @@ import { Platform } from 'react-native';
+ 
+ import { toLocationFix } from './geo';
+ import { LOCATION_I18N_KEYS, translateOr } from './i18n-keys';
+-import { setCurrentLocation } from './location-store';
++import { currentLocationAsFix, setCurrentLocation } from './location-store';
+ import { describeError, getLocationLogger } from './logger';
+ import { PERMISSION_TIMEOUT_MS, requestForegroundLocationPermission } from './permissions';
+ import { maySettingsDialogShow, noteSettingsDialogDeclined, SettingsDialogDeclinedSchema } from './settings-dialog';
++import { acceptFix } from './tcfd-fix-check';
+ import { settleWithin, TIMED_OUT } from './timeouts';
+ import type { LocationFix } from './types';
+ import { getBrowserGeolocation, getBrowserPosition } from './web-geolocation';
+@@ -114,6 +115,12 @@ export async function acquireLocationFix(): Promise<LocationFixResult> {
+   const location = (await readLiveFix()) ?? (await readLastKnown());
+   if (!location) return { outcome: 'unavailable', location: null };
+ 
++  // A false GPS jump: the last good position is the better answer.
++  if (!acceptFix(location)) {
++    const lastGood = currentLocationAsFix();
++    return lastGood ? { outcome: 'acquired', location: lastGood } : { outcome: 'unavailable', location: null };
++  }
++
+   // Feeding the store is a side benefit; it must never turn a real fix into a refusal.
+   try {
+     setCurrentLocation(location, 'on-demand');
+diff --git a/packages/location/src/location-store.ts b/packages/location/src/location-store.ts
+index fa1e393..1f920ae 100644
+--- a/packages/location/src/location-store.ts
++++ b/packages/location/src/location-store.ts
+@@ -1,5 +1,6 @@
+ import { DEFAULT_MAX_ACCURACY_METERS } from './constants';
+ import { createObservableStore } from './observable';
++import { resetFixCheck } from './tcfd-fix-check';
+ import type { FixSource, LocationFix, LocationPermissionStatus, TransmissionTarget } from './types';
+ 
+ /** The device's own latest position (not persisted: a cold start must not show yesterday's position as current). */
+@@ -156,5 +157,6 @@ export function getRecentLocation({ maxAgeMs, maxAccuracyMeters = DEFAULT_MAX_AC
+ export function resetLocationStores(target: TransmissionTarget = 'none'): void {
+   currentLocationStore.setState(null);
+   positionConfirmedAt = null;
++  resetFixCheck();
+   transmissionStatusStore.setState(initialTransmissionStatus(target));
+ }
+diff --git a/packages/location/src/transmitter.ts b/packages/location/src/transmitter.ts
+index 7d2a7cf..58875f9 100644
+--- a/packages/location/src/transmitter.ts
++++ b/packages/location/src/transmitter.ts
+@@ -17,6 +17,7 @@ import {
+   REJECTION_BACKOFF_MAX_MS,
+ } from './constants';
+ import { newestFix, toLocationFix } from './geo';
++import { acceptFix } from './tcfd-fix-check';
+ import { LOCATION_I18N_KEYS, translateOr } from './i18n-keys';
+ import { currentLocationAsFix, type LocationTransmissionStatus, patchTransmissionStatus, setCurrentLocation, type TransmissionMode } from './location-store';
+ import { describeError, getLocationLogger } from './logger';
+@@ -544,6 +545,10 @@ export class LocationTransmitter implements LocationTaskConsumer {
+   private async processFix(fix: LocationFix, source: FixSource, appState: string): Promise<void> {
+     const generation = this.sessionGeneration;
+     if (source !== 'heartbeat' && source !== 'deferred') {
++      if (!acceptFix(fix)) {
++        getLocationLogger().warn({ message: 'Ignoring a position too far from the last one to be real', context: { source, accuracy: fix.coords.accuracy } });
++        return;
++      }
+       setCurrentLocation(fix, source);
+       patchTransmissionStatus({ lastFixAt: fix.timestamp });
+     }

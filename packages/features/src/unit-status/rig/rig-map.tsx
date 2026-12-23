@@ -1,7 +1,8 @@
 /**
  * TCFD rig board map: a north-up map beside the status tiles with the rig, the active call and the road route between
  * them, with distance, time to go and arrival time. It frames the rig and the call together and keeps them framed as
- * the rig moves, until someone pans or zooms it; RECENTER brings the framing back.
+ * the rig moves, until someone pans or zooms it. RECENTER, a new call or two minutes without a touch bring the framing
+ * back.
  *
  * The route comes from the Resgrid server's own routing (`GET /Routing/GetCallRoute`), asked again only after the rig
  * has driven a fair way, never while it is parked. With no road route (no signal, or the server has none) it shows a
@@ -49,6 +50,7 @@ const SINGLE_POINT_ZOOM = 14;
 const REFIT_MS = 15 * 1000;
 const REFIT_METERS = 80;
 const TICK_MS = 15 * 1000;
+const RECENTER_AFTER_MS = 2 * 60 * 1000;
 // "Finished loading" may never come while tiles fail (no signal, refused by the map server): frame the rig anyway.
 const MAP_READY_FALLBACK_MS = 4 * 1000;
 // Before the first GPS fix or call: Illinois, roughly
@@ -79,6 +81,7 @@ export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongit
   const currentCallId = useRef<string | null>(callId);
   const lastFit = useRef<{ at: number; key: string; lat: number; lng: number } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const lastPanAt = useRef(0);
 
   const rigPoint = useMemo<LngLat | null>(() => (latitude !== null && longitude !== null && isValidLatLng(latitude, longitude) ? [longitude, latitude] : null), [latitude, longitude]);
   const callPoint = useMemo<LngLat | null>(
@@ -105,6 +108,7 @@ export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongit
     inFlight.current = false;
     lastFailureAt.current = null;
     setRouteProblem(null);
+    setAutoFit(true);
     setRoute((current) => (current && current.callId !== callId ? null : current));
   }, [callId]);
 
@@ -217,13 +221,20 @@ export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongit
   }, [handleMapReady]);
 
   const handleCameraChanged = useCallback((event: MapCameraChangedEvent) => {
-    if (event.isUserInteraction) setAutoFit(false);
+    if (!event.isUserInteraction) return;
+    lastPanAt.current = Date.now();
+    setAutoFit(false);
   }, []);
 
   const handleRecenter = useCallback(() => {
     lastFit.current = null;
     setAutoFit(true);
   }, []);
+
+  // `now` ticks every 15 s.
+  useEffect(() => {
+    if (!autoFit && now - lastPanAt.current >= RECENTER_AFTER_MS) handleRecenter();
+  }, [autoFit, now, handleRecenter]);
 
   // Route line: the road route, or a dashed straight line when there isn't one.
   const roadLine = route?.line && !route.isEstimate ? route.line : null;

@@ -14,6 +14,8 @@ internal object RigLauncher {
   private const val PREFS_NAME = "tcfd_rig"
   private const val KEY_RIG_MODE = "rig_mode"
   private const val KEY_FAILED_OPENS = "failed_opens"
+  private const val KEY_LEFT = "left_rig_mode"
+  private const val KEY_RETURNING = "returning"
 
   private var wakeLock: PowerManager.WakeLock? = null
   private var cpuLock: PowerManager.WakeLock? = null
@@ -40,6 +42,22 @@ internal object RigLauncher {
   /** True while rig standby runs in this process. A process Android restarted without the app's screens never sets it. */
   @Synchronized
   fun isStandbyRunning(): Boolean = cpuLock != null
+
+  /** Rig mode was turned off on this tablet and should come back by itself ([RigIdle]). */
+  fun hasLeftRigMode(context: Context): Boolean = prefs(context).getBoolean(KEY_LEFT, false)
+
+  /** Rig mode is coming back by itself, but the app's own switch (in JavaScript) has not followed yet. */
+  fun isReturning(context: Context): Boolean = prefs(context).getBoolean(KEY_RETURNING, false)
+
+  fun setLeft(context: Context, left: Boolean) {
+    prefs(context).edit().putBoolean(KEY_LEFT, left).apply()
+  }
+
+  fun setReturning(context: Context, returning: Boolean) {
+    prefs(context).edit().putBoolean(KEY_RETURNING, returning).apply()
+  }
+
+  private fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
   /** How often in a row the app was opened without standby starting (say, signed out). */
   fun failedOpens(context: Context): Int = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_FAILED_OPENS, 0)

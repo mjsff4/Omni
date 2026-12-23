@@ -19,12 +19,22 @@ import android.util.Log
  *
  * It is also rig mode's watchdog. Android can end the app at any time (a Play Store update of the system WebView does)
  * and then brings back only its background services, which show no dispatch alert. So once a minute this checks that rig
- * standby is running, and opens the app when it is not.
+ * standby is running, and opens the app when it is not. While rig mode is off, the same alarm brings it back once the
+ * tablet has been left alone ([RigIdle]).
  */
 class RigBootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
-    if (!RigLauncher.isRigMode(context)) return
     try {
+      if (!RigLauncher.isRigMode(context)) {
+        if (!RigLauncher.hasLeftRigMode(context)) return
+        if (RigIdle.isDue(context)) {
+          RigIdle.bringBack(context)
+          scheduleCheck(context, RETURN_CHECK_MS)
+        } else {
+          scheduleCheck(context, RigIdle.CHECK_MS)
+        }
+        return
+      }
       when (intent.action) {
         Intent.ACTION_BOOT_COMPLETED -> scheduleCheck(context, BOOT_DELAY_MS, force = true)
         ACTION_CHECK -> {
@@ -89,6 +99,9 @@ class RigBootReceiver : BroadcastReceiver() {
 
     const val CHECK_MS = 60_000L
     const val BOOT_DELAY_MS = 45_000L
+
+    /** Time for the app to turn rig mode on by itself before it is opened. */
+    private const val RETURN_CHECK_MS = 20_000L
 
     private const val ACTION_CHECK = "expo.modules.tcfdrig.CHECK"
     private const val EXTRA_FORCE = "force"
