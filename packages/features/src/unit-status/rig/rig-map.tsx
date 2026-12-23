@@ -11,6 +11,7 @@
 import { getCallRoute, isNetworkError } from '@resgrid/api';
 import { logger } from '@resgrid/core';
 import { getDataApiContext } from '@resgrid/data';
+import { DepartmentLayersOverlay } from '@resgrid/features/map';
 import { useTranslation } from '@resgrid/i18n';
 import { useCurrentLocation } from '@resgrid/location';
 import { Camera, type CameraRef, CircleLayer, LineLayer, type MapCameraChangedEvent, MapView, ShapeSource } from '@resgrid/maps';
@@ -286,6 +287,9 @@ export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongit
         testID="tcfd-rig-map"
       >
         <Camera ref={cameraRef} defaultSettings={{ centerCoordinate: initialCenter, zoomLevel: initialZoom }} />
+
+        {/* Hydrants, stations and the other department layers, as on the app's own map; under the route, rig and call. */}
+        <DepartmentLayersOverlay idPrefix="tcfd-rig" showLabels={false} />
 
         {roadShape ? (
           <ShapeSource id="tcfd-rig-route" shape={roadShape}>
