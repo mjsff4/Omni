@@ -6567,6 +6567,7 @@
     "gps_ok": "GPS ±{{meters}} m",
     "gps_stale": "GPS old",
     "hide_map": "TILES ONLY",
+    "layers": "LAYERS",
     "legend_call": "Call",
     "legend_rig": "Rig",
     "navigate": "NAVIGATE",

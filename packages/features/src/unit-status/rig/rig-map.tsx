@@ -11,7 +11,6 @@
 import { getCallRoute, isNetworkError } from '@resgrid/api';
 import { logger } from '@resgrid/core';
 import { getDataApiContext } from '@resgrid/data';
-import { DepartmentLayersOverlay } from '@resgrid/features/map';
 import { useTranslation } from '@resgrid/i18n';
 import { useCurrentLocation } from '@resgrid/location';
 import { Camera, type CameraRef, CircleLayer, LineLayer, type MapCameraChangedEvent, MapView, ShapeSource } from '@resgrid/maps';
@@ -20,6 +19,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { boundsOf, distanceMeters, formatArrival, formatDistance, formatDuration, isValidLatLng, type LngLat, parseRouteLine, type RouteOrigin, shouldRequestRoute } from './rig-geo';
+import { RigMapLayersButton, RigMapLayerShapes, useRigMapLayers } from './rig-layers';
 
 export interface RigMapProps {
   callId: string | null;
@@ -65,6 +65,7 @@ export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongit
   const { t } = useTranslation();
   const cameraRef = useRef<CameraRef>(null);
   const location = useCurrentLocation();
+  const rigLayers = useRigMapLayers();
   const latitude = location?.latitude ?? null;
   const longitude = location?.longitude ?? null;
   const heading = location?.heading ?? null;
@@ -288,8 +289,8 @@ export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongit
       >
         <Camera ref={cameraRef} defaultSettings={{ centerCoordinate: initialCenter, zoomLevel: initialZoom }} />
 
-        {/* Hydrants, stations and the other department layers, as on the app's own map; under the route, rig and call. */}
-        <DepartmentLayersOverlay idPrefix="tcfd-rig" showLabels={false} />
+        {/* Hydrants, stations and the other department layers, under the route, the rig and the call. */}
+        <RigMapLayerShapes rigLayers={rigLayers} />
 
         {roadShape ? (
           <ShapeSource id="tcfd-rig-route" shape={roadShape}>
@@ -343,14 +344,17 @@ export const RigMap: React.FC<RigMapProps> = ({ callId, callLatitude, callLongit
         <Text style={styles.legendText}>{t('tcfd_rig.legend_call')}</Text>
       </View>
 
-      {autoFit ? null : (
-        <Pressable style={styles.recenter} onPress={handleRecenter} accessibilityRole="button" testID="tcfd-rig-map-recenter">
-          <View>
-            <Crosshair size={22} color="#ffffff" />
-          </View>
-          <Text style={styles.recenterText}>{t('tcfd_rig.recenter')}</Text>
-        </Pressable>
-      )}
+      <View style={styles.mapButtons} pointerEvents="box-none">
+        {autoFit ? null : (
+          <Pressable style={styles.recenter} onPress={handleRecenter} accessibilityRole="button" testID="tcfd-rig-map-recenter">
+            <View>
+              <Crosshair size={22} color="#ffffff" />
+            </View>
+            <Text style={styles.recenterText}>{t('tcfd_rig.recenter')}</Text>
+          </Pressable>
+        )}
+        <RigMapLayersButton rigLayers={rigLayers} />
+      </View>
     </View>
   );
 };
@@ -386,10 +390,8 @@ const styles = StyleSheet.create({
   },
   legendDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: '#ffffff', marginRight: 6 },
   legendText: { color: '#ffffff', fontSize: 13, fontWeight: '700', marginRight: 8 },
+  mapButtons: { position: 'absolute', right: 10, top: 10, flexDirection: 'row', gap: 8 },
   recenter: {
-    position: 'absolute',
-    right: 10,
-    top: 10,
     flexDirection: 'row',
     alignItems: 'center',
     height: 52,
